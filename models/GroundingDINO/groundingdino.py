@@ -215,24 +215,21 @@ class GroundingDINO(nn.Module):
 
             self.refpoint_embed = None
 
-        # changes-start
+        
 
         self.use_inpainting = use_inpainting
 
         if self.use_inpainting:
-            # Store backbone channel dimensions for each level
-            # For Swin-B: [128, 256, 512, 1024] typically
-            # e.g., [128, 256, 512, 1024]
+            
             self.backbone_channels = backbone.num_channels
 
-            # Create separate mask tokens for each level (different dimensions)
+           
             self.mask_tokens = nn.ParameterList([
                 nn.Parameter(torch.randn(1, C) * 0.02)
                 for C in self.backbone_channels
             ])
 
-            # Create separate FIM decoders for each level
-            # OR use a single flexible decoder (shown below)
+            
             self.fim_decoders = nn.ModuleList([
                 self._build_fim_decoder(
                     C, nheads=8, num_layers=inpainting_decoder_layers)
@@ -250,7 +247,7 @@ class GroundingDINO(nn.Module):
                 for C in self.backbone_channels
             ])
 
-        # changes-end
+        
 
         self._reset_parameters()
 
@@ -262,7 +259,7 @@ class GroundingDINO(nn.Module):
         decoder_layer = FIMDecoderLayer(
             d_model=d_model,
             nhead=nheads,
-            dim_feedforward=d_model * 4,  # Keep it lightweight
+            dim_feedforward=d_model * 4,  
             dropout=0.1,
             batch_first=True
         )
@@ -364,7 +361,7 @@ class GroundingDINO(nn.Module):
 
         return x
 
-    # simple gradcam
+    
 
     def _compute_attention_from_outputs_logits(
         self,
@@ -390,9 +387,7 @@ class GroundingDINO(nn.Module):
         Returns:
             attention_map: [B, H, W] aggregated attention map
         """
-        # --------------------------
-        # Signal to backprop from
-        # --------------------------
+        
         
         final_preds = outputs_class[-1]  # [B, num_queries, num_classes]
         B = final_preds.shape[0]
@@ -400,17 +395,15 @@ class GroundingDINO(nn.Module):
 
         # [B, Q] logits (max over classes/tokens)
         query_scores = final_preds.max(dim=-1).values
-        # fixed top-k (tune if needed)
+        # fixed top-k 
         k = min(900, query_scores.shape[1])
         
         matching_score = query_scores.topk(
-            k, dim=1).values.mean(dim=1)  # [B], always defined
+            k, dim=1).values.mean(dim=1)  # [B]
 
-        # --------------------------
-        # Select levels and compute grads in ONE call
-        # --------------------------
+        
         attention_maps = []
-        level_strengths = []  # CHANGED: collect per-level gradient energy for data-driven fusion
+        level_strengths = []  
 
         
         level_weights = [1.0, 0.7, 0.5, 0.3]
@@ -438,9 +431,7 @@ class GroundingDINO(nn.Module):
             print(f"ERROR: autograd.grad failed for CAM computation: {e}")
             grads_tuple = (None,) * len(levels)
 
-        # --------------------------
-        # Per-level Grad-CAM and upsample
-        # --------------------------
+        
         for level_idx, (src_level, grads) in enumerate(zip(levels, grads_tuple)):
             if grads is None:
                 print(f"Warning: Level {level_idx} gradients are None (skipping)")
@@ -451,7 +442,7 @@ class GroundingDINO(nn.Module):
                     f"Warning: Level {level_idx} has NaN/Inf gradients (skipping)")
                 continue
 
-            # Grad-CAM weights via GAP over H,W
+            
             weights = grads.mean(dim=(2, 3), keepdim=True)        # [B, C, 1, 1]
             attention_level = (weights * src_level).sum(dim=1)    # [B, h, w]
             attention_level = F.relu(attention_level)
@@ -461,7 +452,7 @@ class GroundingDINO(nn.Module):
                     f"Warning: Level {level_idx} attention is all zeros (skipping)")
                 continue
 
-            # Upsample to the target spatial size
+            
             if attention_level.shape[-2:] != target_size:
                 attention_level = F.interpolate(
                     attention_level.unsqueeze(1),
@@ -472,12 +463,10 @@ class GroundingDINO(nn.Module):
 
             attention_maps.append(attention_level)
 
-            # CHANGED: data-driven per-level weight from gradient energy (no params added)
+            
             level_strengths.append(grads.abs().mean().detach())
 
-        # --------------------------
-        # Aggregate or fallback
-        # --------------------------
+        
         if len(attention_maps) == 0:
             print("ERROR: No valid attention maps computed!")
             print(f"Number of srcs: {len(srcs_for_attention)}")
@@ -487,7 +476,7 @@ class GroundingDINO(nn.Module):
                 print(
                     f"src[{i}] requires_grad: {src.requires_grad}, shape: {getattr(src, 'shape', None)}")
 
-            # Fallback: simple channel-average energy from the first level
+            
             print("Using fallback: creating attention from first feature level (channel-average energy)")
             src_first = srcs_for_attention[0]
             attention_map = src_first.abs().mean(dim=1)  # [B, h, w]
@@ -510,10 +499,10 @@ class GroundingDINO(nn.Module):
                     
                     try:
                         lw = torch.stack(level_strengths)  # [L]
-                        # softmax over levels (numerically stable)
+                        
                         lw = (lw - lw.max()).exp()
                         lw = lw / (lw.sum() + 1e-6)
-                        # apply per-level weights
+                        
                         stacked = torch.stack(
                             attention_maps, dim=0)  # [L, B, H, W]
                         attention_map = (stacked * lw.view(-1, 1, 1, 1)).sum(dim=0)
@@ -527,9 +516,7 @@ class GroundingDINO(nn.Module):
                             dim=0
                         ).sum(dim=0) / max(total_weight, 1e-6)
 
-        # --------------------------
-        # Per-sample normalization (no in-place)
-        # --------------------------
+       
         H_final, W_final = attention_map.shape[1], attention_map.shape[2]
         attention_flat = attention_map.view(B, -1)  # [B, H*W]
         min_vals = attention_flat.min(dim=1, keepdim=True)[0]    # [B, 1]
@@ -540,14 +527,12 @@ class GroundingDINO(nn.Module):
         attention_flat_norm = (attention_flat - min_vals) / range_vals
         attention_map_normalized = attention_flat_norm.view(B, H_final, W_final)
 
-        # CHANGED: return with/without grad depending on allow_backprop
+       
         return attention_map_normalized if allow_backprop else attention_map_normalized.detach()
 
 
-    # simple gradcam end
-
-    # changes-start
-    # feature extraction for reconstructin
+    
+    # feature extraction for reconstruction
 
     @torch.no_grad()
     def extract_all_levels_features(self, samples):
@@ -563,7 +548,7 @@ class GroundingDINO(nn.Module):
         return tensors
 
     @torch.jit.unused
-    def _inpaint_single_level(self, lvl, feature_nt, pos, occlusion_mask,
+    def _reconstruct_single_level(self, lvl, feature_nt, pos, occlusion_mask,
                               text_mem_raw, text_pad):
         """
         Inpaint features at a single pyramid level.
@@ -582,7 +567,7 @@ class GroundingDINO(nn.Module):
         src, pad_mask = feature_nt.decompose()  # [B, C, h, w]
         B, C, h, w = src.shape
 
-        # Downsample occlusion mask to this level's resolution
+        
         if occlusion_mask.dim() == 3:
             occlusion_mask = occlusion_mask.unsqueeze(1)
         mask_dw = F.interpolate(
@@ -591,11 +576,11 @@ class GroundingDINO(nn.Module):
             mode="nearest"
         ).to(torch.bool)  # [B, 1, h, w]
 
-        # Quick check: if no occlusion at this level, skip
+        
         if not mask_dw.any():
             return feature_nt, mask_dw
 
-        # Flatten features to tokens
+        
         src_flat = src.flatten(2).transpose(1, 2)   # [B, HW, C]
         pos_flat = pos.flatten(2).transpose(1, 2)   # [B, HW, C]
         m_flat = mask_dw.flatten(1)                 # [B, HW]
@@ -604,21 +589,21 @@ class GroundingDINO(nn.Module):
 
         completed = src_flat.clone()
 
-        # Project text to this level's dimension
+        
         text_mem = self.text_projections[lvl](text_mem_raw)  # [B, L, C]
 
-        # Get the appropriate mask token and decoder for this level
+        
         mask_token = self.mask_tokens[lvl]  # [1, C]
         decoder = self.fim_decoders[lvl]
 
-        # Process each sample in batch
+        
         for b in range(B):
             m = m_flat[b]  # [HW]
 
             if not m.any():
                 continue
 
-            # Split into visible and masked tokens
+            
             vis = src_flat[b][~m]   # [Nv, C]
             vpos = pos_proj[b][~m]  # [Nv, C]
             qpos = pos_proj[b][m]   # [Nq, C]
@@ -627,14 +612,14 @@ class GroundingDINO(nn.Module):
             if Nv == 0 or Nq == 0:
                 continue
 
-            # Initialize queries with learnable mask token
+            
             q = mask_token.expand(Nq, -1)  # [Nq, C]
 
-            # Prepare prompt conditioning
+            
             cond_mem = text_mem[b].unsqueeze(0)     # [1, L, C]
             cond_kpm = text_pad[b].unsqueeze(0)     # [1, L]
 
-            # Run FIM decoder
+            
             out = decoder(
                 tgt=q.unsqueeze(0),                  # [1, Nq, C]
                 memory=vis.unsqueeze(0),             # [1, Nv, C]
@@ -645,19 +630,19 @@ class GroundingDINO(nn.Module):
                 cond_memory_key_padding_mask=cond_kpm  # [1, L]
             ).squeeze(0)  # [Nq, C]
 
-            # Fill in reconstructed features
+            
             completed[b][m] = out
 
             # print("inpainted shape: ", out.shape, '\n')
             # print("inpainted feat: ", out, "\n")
 
-        # Reshape back to spatial format
+        
         inpainted_src = completed.transpose(1, 2).view(B, C, h, w)
 
-        # Return as NestedTensor
+        
         return NestedTensor(inpainted_src, pad_mask), mask_dw
 
-    # changes end
+    
 
     def forward(self, samples: NestedTensor, exemplars: List, labels, targets: List = None, compute_attention=False, cam_stopgrad=False,**kw):
         """The forward expects a NestedTensor, which consists of:
@@ -680,9 +665,7 @@ class GroundingDINO(nn.Module):
         # Extract image features from the backbone
         features, poss = self.backbone(samples)
 
-        # ------------------------------------------------------------------------------------
-        # NEW: Inpainting Logic
-        # ------------------------------------------------------------------------------------
+        
 
         # text processing
         if targets is None:
@@ -773,20 +756,19 @@ class GroundingDINO(nn.Module):
         recon_feats_pyr = [None]*L
         occ_masks_pyr = [None]*L
 
-        # changes-start
         
 
-        # Multi-level feature inpainting
+        # Multi-level feature reconstruction
         if self.use_inpainting and occlusion_mask is not None:
-            # Get text memory once (before level-specific projection)
+            
             text_mem_raw = text_dict["encoded_text"]        # [B, L, 768]
-            text_keep = text_dict["text_token_mask"]        # [B, L] True=valid
-            text_pad = ~text_keep                           # [B, L] True=pad
+            text_keep = text_dict["text_token_mask"]        # [B, L] 
+            text_pad = ~text_keep                           # [B, L] 
 
-            # Process each level
+            
             for lvl in range(L):
-                # Inpaint this level
-                inpainted_nt, _ = self._inpaint_single_level(
+                
+                inpainted_nt, _ = self._reconstruct_single_level(
                     lvl=lvl,
                     feature_nt=features[lvl],
                     pos=poss[lvl],
@@ -795,7 +777,7 @@ class GroundingDINO(nn.Module):
                     text_pad=text_pad
                 )
 
-                # Replace original features with inpainted ones
+                
                 features[lvl] = inpainted_nt
 
                 
@@ -805,7 +787,7 @@ class GroundingDINO(nn.Module):
                 recon_feats_pyr[lvl] = features[lvl].decompose()[
                     0]  # [B, C_l, h, w]
 
-                # Downsample mask for this level
+                
                 h, w = recon_feats_pyr[lvl].shape[-2:]
                 if occlusion_mask.dim() == 3:
                     mask_temp = occlusion_mask.unsqueeze(1)
@@ -819,10 +801,10 @@ class GroundingDINO(nn.Module):
         num_backbone_lvls = len(features)
 
         srcs_for_attention = []
-        # 1) Backbone levels: project to hidden_dim
+        
         for l in range(num_backbone_lvls):
             src_l, mask_l = features[l].decompose()  # [B, C_backbone_l, h, w]
-            src_proj = self.input_proj[l](src_l)     # -> [B, hidden_dim, h, w]
+            src_proj = self.input_proj[l](src_l)     # [B, hidden_dim, h, w]
 
             if compute_attention:
                 srcs_for_attention.append(src_proj)
@@ -832,31 +814,30 @@ class GroundingDINO(nn.Module):
             poses.append(poss[l])
             assert mask_l is not None
 
-        # 2) Extra levels (if num_feature_levels > num_backbone_lvls)
+        
         for lvl in range(num_backbone_lvls, self.num_feature_levels):
             if lvl == num_backbone_lvls:
-                # First extra: takes BACKBONE last feature
+                
                 src_in, mask_in = features[-1].decompose()
             else:
-                # Subsequent extras: take previous PROJECTED map
+                
                 src_in, mask_in = srcs[-1], masks[-1]
 
-            # Project to hidden_dim with stride-2
+            
             src_extra = self.input_proj[lvl](src_in)
 
-            if compute_attention and lvl < num_backbone_lvls + 2:  # Limit levels for attention
-                #     src_grad=src_extra.clone().requires_grad_(True)
-                #     srcs_for_attention.append(src_grad)
+            if compute_attention and lvl < num_backbone_lvls + 2:  
+                
                 srcs_for_attention.append(src_extra)
 
-            # Downsample mask
+            
             mask_extra = F.interpolate(
                 mask_in.float().unsqueeze(1),
                 size=src_extra.shape[-2:],
                 mode="nearest"
             ).squeeze(1).to(torch.bool)
 
-            # Generate positional encoding for this level
+            
             pos_extra = self.backbone[1](NestedTensor(
                 src_extra, mask_extra)).to(src_extra.dtype)
 
@@ -895,13 +876,9 @@ class GroundingDINO(nn.Module):
         out = {"pred_logits": outputs_class[-1],
                "pred_boxes": outputs_coord_list[-1]}
 
-        # ============================================================
-        # COMPUTE ATTENTION MAP (from the SAME forward pass)
-        # ============================================================
+        
         attention_map = None
         if compute_attention:
-
-            #softmax based
             attention_map = self._compute_attention_from_outputs_logits(
                 outputs_class=outputs_class,
                 srcs_for_attention=srcs,
@@ -911,9 +888,8 @@ class GroundingDINO(nn.Module):
             )
 
 
-        # Add features needed for loss calculation to the output dictionary
+        
         if self.use_inpainting and occlusion_mask is not None and self.training:
-            # multi-level for the trainer
             out['recon_feats_pyr'] = recon_feats_pyr
             out['occ_masks_pyr'] = occ_masks_pyr
 

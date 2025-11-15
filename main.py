@@ -26,20 +26,20 @@ from groundingdino.util.utils import clean_state_dict
 from torch.serialization import safe_globals
 
 def load_ckpt_any(path):
-    # Try safe (weights_only=True) with allowed globals
+    
     try:
         with safe_globals([argparse.Namespace]):
-            obj = torch.load(path, map_location='cpu')  # weights_only=True by default in PT 2.6
+            obj = torch.load(path, map_location='cpu')  
     except Exception:
-        # Fallback if something else is serialized
+        
         obj = torch.load(path, map_location='cpu', weights_only=False)
-    # Normalize to a state_dict
+    
     if isinstance(obj, dict):
         if 'model' in obj and isinstance(obj['model'], dict):
             return obj['model']
         if 'state_dict' in obj and isinstance(obj['state_dict'], dict):
             return obj['state_dict']
-    return obj  # already a state_dict
+    return obj  
 
 def load_ckpt_bundle(path):
     """Load a full training checkpoint (model+optimizer+scheduler+epoch) safely."""
@@ -47,9 +47,9 @@ def load_ckpt_bundle(path):
         with safe_globals([argparse.Namespace]):
             obj = torch.load(path, map_location='cpu', weights_only=False)
     except Exception:
-        # Fallback: still force full unpickle (only do this for your own trusted files)
+        
         obj = torch.load(path, map_location='cpu', weights_only=False)
-    # Normalize edge-case where file is just a state_dict
+    
     if not isinstance(obj, dict) or ('model' not in obj and 'state_dict' not in obj):
         obj = {'model': obj}
     return obj
@@ -102,18 +102,10 @@ def get_args_parser():
     parser.add_argument('--amp', action='store_true',
                         help="Train with mixed precision")
     
-    #arguments for inpainting/occlusion handling
+    
     parser.add_argument('--use_inpainting', action='store_true',
                         help="Enable the feature inpainting module for occlusion handling.")
-    # parser.add_argument('--inpainting_loss_weight', default=0.1, type=float,
-                        # help="Weight for the feature reconstruction loss.")
-    # parser.add_argument('--masking_strategy', default='random_patch', type=str,
-    #                     choices=['random_patch', 'object_aware'],
-    #                     help="Strategy for generating occlusion masks during training.")
-    # parser.add_argument('--mask_patch_size', default=32, type=int,
-    #                     help="Size of the random patches for occlusion if using random_patch strategy.")
-    # parser.add_argument('--mask_patch_prob', default=0.5, type=float,
-    #                     help="Probability of applying an occlusion mask to a training image.")
+    
     parser.add_argument('--lambda_ts', type=float, default=0.1,
                     help='Weight for teacher-student FIM reconstruction loss')
     parser.add_argument('--ema_momentum', type=float, default=0.996,

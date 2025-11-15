@@ -1,8 +1,0 @@
-Not using distributed mode
-Loading config file from config/cfg_fsc147_vit_b.py
-Traceback (most recent call last):
-  File "/media/rmedu-4090/New Volume/SAFAEID/CountGD-FIM/main.py", line 387, in <module>
-    main(args)
-  File "/media/rmedu-4090/New Volume/SAFAEID/CountGD-FIM/main.py", line 121, in main
-    raise ValueError("Key {} can used by args only".format(k))
-ValueError: Key use_inpainting can used by args only

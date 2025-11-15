@@ -9,8 +9,8 @@
   ],
   "val": [
     {
-      "root": "/home/rmedu/Safaeid/DATASET/FSC147/images_384_VarV2_occluded_capped",
-      "anno": "./data/fsc147_gdino/fsc147_coco/coco_val_exemplars_occluded_capped.json",
+      "root": "./data/FSC-147-OCC/images_384_VarV2_occluded",
+      "anno": "./data/FSC-147-OCC/coco_val_exemplars_occluded.json",
       "label_map": null,
       "dataset_mode": "coco"
     }

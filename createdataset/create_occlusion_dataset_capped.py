@@ -51,14 +51,12 @@ def sample_random_occlusion_box(image_info, annotations,
     best_area = float('inf')
 
     for _ in range(max_tries):
-        # Sample aspect ratio ~ log-uniform in [0.5, 2.0] for variety
+        
         ar = math.exp(random.uniform(math.log(0.5), math.log(2.0)))
 
-        # Sample size while respecting caps
-        # Draw a base side, then derive the other by aspect ratio
+        
         base = random.randint(min_w, max(min_w, min(cap_w, cap_h)))
-        # w_patch = int(np.clip(base * ar, 1, cap_w))
-        # h_patch = int(np.clip(base / ar, 1, cap_h))
+        
         w_patch = int(max(1, min(cap_w, base * ar)))
         h_patch = int(max(1, min(cap_h, base / ar)))
 
@@ -88,8 +86,6 @@ def sample_random_occlusion_box(image_info, annotations,
             return [x1, y1, x2, y2]
         
         
-
-        # Track best candidate (closest to band; break ties by smaller area)
         err = 0 if (low <= cnt <= high) else min(abs(cnt - low), abs(cnt - high))
         area = w_patch * h_patch
         if (err < best_err) or (err == best_err and area < best_area):

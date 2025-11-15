@@ -1,4 +1,4 @@
-# Copyright (c) Facebook, Inc. and its affiliates. All Rights Reserved
+
 """
 Train and eval functions used in main.py
 """
@@ -66,20 +66,16 @@ def compute_selfeq_loss_v2(
     loss_type='balanced',  # 'conservative', 'balanced', 'aggressive', 'hybrid'
     use_kl=False,
 ):
-    """
-    Improved SelfEQ loss with multiple variant options
-    """
+    
     B = attn_orig.shape[0]
 
-    # ============================================================
-    # SIMILARITY LOSS
-    # ============================================================
+    
     if loss_type == 'conservative':
-        # Original paper: Plain MSE
+        
         loss_sim = F.mse_loss(attn_orig, attn_para)
 
     elif loss_type == 'balanced':
-        # Recommended: Normalized MSE
+        
         attn_orig_flat = attn_orig.view(B, -1)
         attn_para_flat = attn_para.view(B, -1)
         attn_orig_norm = F.normalize(attn_orig_flat, p=2, dim=1)
@@ -87,14 +83,14 @@ def compute_selfeq_loss_v2(
         loss_sim = F.mse_loss(attn_orig_norm, attn_para_norm)
 
     elif loss_type == 'aggressive':
-        # Pattern-focused: Cosine similarity
+       
         attn_orig_flat = attn_orig.view(B, -1)
         attn_para_flat = attn_para.view(B, -1)
         cos_sim = F.cosine_similarity(attn_orig_flat, attn_para_flat, dim=1)
         loss_sim = (1 - cos_sim).mean()
 
     elif loss_type == 'hybrid':
-        # Combination
+       
         loss_sim_mse = F.mse_loss(attn_orig, attn_para)
         attn_orig_flat = attn_orig.view(B, -1)
         attn_para_flat = attn_para.view(B, -1)
@@ -104,13 +100,11 @@ def compute_selfeq_loss_v2(
     else:
         raise ValueError(f"Unknown loss_type: {loss_type}")
 
-    # ============================================================
-    # CONSISTENCY LOSS
-    # ============================================================
+    
     M = ((attn_orig.detach() + attn_para.detach()) >= k_threshold).float()
 
     if not use_kl:
-        # Original paper: Mean + Variance penalty
+        
         R_orig = attn_orig * M
         R_para = attn_para * M
 
@@ -140,11 +134,11 @@ def compute_selfeq_loss_v2(
                 0.0, device=attn_orig.device)
 
     else:  # 'balanced', 'aggressive', 'hybrid' all use symmetric KL
-        # Symmetric KL divergence in RoI
+        
         R_orig = attn_orig * M
         R_para = attn_para * M
 
-        # Component 1: Mean + Variance (direct control)
+        
         loss_cst_direct = 0.0
         valid_samples = 0
 
@@ -170,7 +164,7 @@ def compute_selfeq_loss_v2(
             valid_samples if valid_samples > 0 else torch.tensor(
                 0.0, device=attn_orig.device)
 
-        # Component 2: Symmetric KL (distributional)
+        
         R_orig_flat = (R_orig.view(B, -1) + 1e-8) / temperature
         R_para_flat = (R_para.view(B, -1) + 1e-8) / temperature
 
@@ -183,14 +177,12 @@ def compute_selfeq_loss_v2(
         kl_qp = F.kl_div(log_p, q, reduction='batchmean')
         loss_cst_kl = 0.5 * (kl_pq + kl_qp)
 
-        # Combine
+        
         loss_cst = alpha * loss_cst_direct + (1-alpha) * loss_cst_kl
 
     return {
         'loss_sim': loss_sim,
         'loss_cst': loss_cst,
-        # 'loss_cst' : loss_cst_direct,
-        # 'loss_kl' : loss_cst_kl,
         'attn_orig': attn_orig.detach(),
         'attn_para': attn_para.detach()
     }
@@ -214,7 +206,6 @@ def compute_multilevel_reconstruction_loss(
     num_levels = len(student_features)
 
     if lambda_per_level is None:
-        # Default: weight lower levels more (higher resolution = more detail)
         lambda_per_level = [1.0, 0.5, 0.25, 0.125][:num_levels]
 
     total_l2 = 0.0
@@ -226,7 +217,7 @@ def compute_multilevel_reconstruction_loss(
         zip(student_features, teacher_features,
             occlusion_masks, lambda_per_level)
     ):
-        # Skip if no valid features or occlusion at this level
+        
         if student_l is None or teacher_l is None or mask_l is None:
             continue
         if not mask_l.any():
@@ -234,13 +225,13 @@ def compute_multilevel_reconstruction_loss(
 
         B, C, h, w = student_l.shape
 
-        # Ensure teacher features match student size
+        
         if teacher_l.shape[-2:] != (h, w):
             teacher_l = F.interpolate(
                 teacher_l, size=(h, w), mode='bilinear', align_corners=False
             )
 
-        # Ensure mask matches feature size
+        
         if mask_l.shape[-2:] != (h, w):
             mask_l = F.interpolate(
                 mask_l.float(), size=(h, w), mode='nearest'
@@ -248,7 +239,7 @@ def compute_multilevel_reconstruction_loss(
         else:
             mask_l = mask_l.float()
 
-        # Normalize mask (per-sample weights)
+        
         mask_sum = mask_l.sum(dim=(1, 2, 3), keepdim=True).clamp(min=1e-6)
         w_norm = mask_l / mask_sum  # [B, 1, H, W]
 
@@ -283,7 +274,7 @@ def compute_multilevel_reconstruction_loss(
         total_cos /= total_weight
         total_charb /= total_weight
     else:
-        # No valid levels - return zeros
+        
         total_l2 = student_features[0].new_zeros(())
         total_cos = student_features[0].new_zeros(())
         total_charb = student_features[0].new_zeros(())
@@ -293,9 +284,6 @@ def compute_multilevel_reconstruction_loss(
 
 
 
-
-
-# changes-start
 """
 
 Applying the occlusion mask on the image to get occluded patches
@@ -316,11 +304,11 @@ def apply_zero_patch(samples, occlusion_masks):
     if m.dim() == 3:
         m = m.unsqueeze(1)                               # [B,1,H,W]
     m = m.to(dtype=torch.bool)
-    # zero the occluded area
+    
     imgs[m.expand_as(imgs)] = 0.0
     return type(samples)(imgs, samples.mask)
 
-# changes-end
+
 
 
 def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
@@ -359,8 +347,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
 
     _cnt = 0
 
-    # selfeq freqeuncy control
-    # Apply SelfEQ every N iterations
+    
     selfeq_freq = getattr(args, 'selfeq_freq', 5)
     selfeq_start_epoch = getattr(
         args, 'selfeq_start_epoch', 5)  # Start after epoch N
@@ -417,8 +404,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
             _cnt % selfeq_freq == 0  # Only every N iterations
         )
 
-        # Check for paraphrases
-        # use_selfeq = getattr(args, 'use_selfeq', False)
+        
         paraphrases = None
         if use_selfeq:
             paraphrases = [t.get('caption_para', c)
@@ -438,8 +424,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
         # occlusion
         occlusion_masks = None
         if getattr(args, 'use_inpainting', False) and 'occlusion_mask' in targets[0]:
-            # --- FIX: Use nested_tensor_from_tensor_list to handle different mask sizes ---
-            # This will pad the masks to the same size, just like the input images.
+           
             occlusion_masks_list = [t['occlusion_mask'] for t in targets]
             occlusion_masks_nt = nested_tensor_from_tensor_list(
                 occlusion_masks_list
@@ -449,7 +434,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
         teacher_samples = samples
 
         student_samples = apply_zero_patch(samples, occlusion_masks)
-        # teacher_samples = samples
+        
 
         targets = [{k: v.to(device) for k, v in t.items()
                     if torch.is_tensor(v)} for t in targets]
@@ -460,7 +445,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
             if use_selfeq and paraphrases is not None:
                 outputs_para, attn_para = model(student_samples, exemplars, labels_uncropped, compute_attention=True,
                                                 captions=paraphrases, occlusion_mask=occlusion_masks, cam_stopgrad=False)
-                # outputs_vis, attn_vis = model(teacher_samples, exemplars, labels_uncropped, compute_attention=True ,captions=captions, occlusion_mask=occlusion_masks)
+                
 
             if use_viseq:
                 with torch.set_grad_enabled(True):
@@ -482,15 +467,12 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
             assert attn_occ.requires_grad, "Student CAM is detached — SelfEQ won't train!"
             if use_selfeq:
                 assert attn_para.requires_grad
-            # teacher CAM must be detached
+            
             if use_viseq:
                 assert not attn_vis.requires_grad
             
             
 
-            
-
-            # Teacher: extract backbone features at all levels (no gradients)
             with torch.no_grad():
                 teacher_feats_nt, _ = teacher_model.backbone(teacher_samples)
                 teacher_feats_pyr = [nt.decompose()[0]
@@ -502,14 +484,14 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
 
 
 
-            # changes-start
+            
             """
             Loss Calculation for feature reconstruction
 
             """
 
             adaptive_weights = get_adaptive_weights(epoch, args)
-            # Add reconstruction loss if using inpainting
+            
             if getattr(args, 'use_inpainting', False):
                 if 'recon_feats_pyr' in outputs and 'occ_masks_pyr' in outputs:
                     student_feats = outputs['recon_feats_pyr']
@@ -542,12 +524,8 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
                     
                     
 
-
-            # ============================================================
-            # SELFEQ LOSS (if using self-consistency with paraphrases)
-            # ============================================================
             if use_selfeq and paraphrases is not None:
-                # Compute SelfEQ loss (attention computed on reconstructed features)
+                
                 selfeq_results = compute_selfeq_loss_v2(
                     attn_orig=attn_occ,
                     attn_para=attn_para,
@@ -559,10 +537,10 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
                     use_kl=getattr(args, 'use_kl', False)
                 )
 
-                # Add SelfEQ losses paraphrases
+                
                 loss_dict['loss_selfeq_sim'] = selfeq_results['loss_sim']
                 loss_dict['loss_selfeq_cst'] = selfeq_results['loss_cst']
-                # loss_dict['loss_selfeq_kl'] = selfeq_results['loss_kl']
+                
 
                 # Add weights
                 weight_dict['loss_selfeq_sim'] = getattr(
@@ -572,7 +550,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
                 
 
             if use_viseq:
-                # compute loss for occlusion vs original image
+                
                 selfeq_vision = compute_selfeq_loss_v2(
                     attn_orig=attn_occ,
                     attn_para=attn_vis,
@@ -584,7 +562,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
                     use_kl=getattr(args, 'use_kl', False)
                 )
 
-                # add selfeq losses vision
+                
                 loss_dict['loss_selfeq_sim_vision'] = selfeq_vision['loss_sim']
                 loss_dict['loss_selfeq_cst_vision'] = selfeq_vision['loss_cst']
 
@@ -593,11 +571,11 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
                 weight_dict['loss_selfeq_cst_vision'] = getattr(
                     args, 'lambda_selfeq_cst', 1.0) * adaptive_weights['selfeq']
 
-            # changes-end
+            
 
             losses = sum(loss_dict[k] * weight_dict[k]
                          for k in loss_dict.keys() if k in weight_dict)
-        # reduce losses over all GPUs for logging purposes
+        
         loss_dict_reduced = utils.reduce_dict(loss_dict)
         loss_dict_reduced_unscaled = {f'{k}_unscaled': v
                                       for k, v in loss_dict_reduced.items()}
@@ -632,7 +610,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
         if args.onecyclelr:
             lr_scheduler.step()
 
-        # changes-start
+        
 
         """
         Teacher model 
@@ -643,11 +621,11 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
                 ema = getattr(args, "ema_momentum", 0.996)
                 for p_t, p_s in zip(teacher_model.parameters(), model.parameters()):
                     p_t.data.mul_(ema).add_(p_s.data, alpha=1.0 - ema)
-                # buffers (e.g., running stats) – copy directly (cheap)
+                
                 for b_t, b_s in zip(teacher_model.buffers(), model.buffers()):
                     b_t.copy_(b_s)
 
-        # changes-end
+        
 
         metric_logger.update(
             loss=loss_value, **loss_dict_reduced_scaled, **loss_dict_reduced_unscaled)

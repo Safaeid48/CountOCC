@@ -1,5 +1,4 @@
-# Copyright (c) 2022 IDEA. All Rights Reserved.
-# ------------------------------------------------------------------------
+
 import argparse
 import datetime
 import json
@@ -26,7 +25,7 @@ from groundingdino.util.utils import clean_state_dict
 
 def get_args_parser():
 
-    parser = argparse.ArgumentParser("CountGD Argument Parser", add_help=False)
+    parser = argparse.ArgumentParser("Argument Parser", add_help=False)
     parser.add_argument("--config_file", "-c", type=str, required=True)
     parser.add_argument(
         "--options",
@@ -530,7 +529,7 @@ def main(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        "CountGD training and evaluation script", parents=[get_args_parser()]
+        "training and evaluation script", parents=[get_args_parser()]
     )
     args = parser.parse_args()
     if args.output_dir:

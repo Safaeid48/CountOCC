@@ -55,7 +55,7 @@ class RandomOcclusion:
 
 class RandomOcclusionObjectAware:
     """
-    MODIFIED: Artificially creates a random rectangular occlusion that is constrained
+    Artificially creates a random rectangular occlusion that is constrained
     to occlude a specific percentage (25% to 40%) of the ground truth objects.
     This provides a more consistent training signal for amodal counting.
     """
@@ -64,14 +64,14 @@ class RandomOcclusionObjectAware:
         self.max_patch_size = patch_size
         self.prob = prob
         self.min_patch_dim = 128
-        self.min_occlusion_perc = 0.15  # ← LOWERED from 0.20
-        self.max_occlusion_perc = 0.50  # ← RAISED from 0.45
-        self.max_attempts = 50  # ← INCREASED from 20
+        self.min_occlusion_perc = 0.15  
+        self.max_occlusion_perc = 0.50  
+        self.max_attempts = 50  
 
     def __call__(self, img, target):
         img_h, img_w = img.shape[1:]
 
-        # --- 1. Initial Checks ---
+        
         # Un-normalize GT boxes to pixel coordinates
         orig_h, orig_w = target['size'].tolist()
         scale_fct = torch.tensor(
@@ -80,36 +80,29 @@ class RandomOcclusionObjectAware:
 
         num_total_objects = len(gt_boxes_unnorm_xyxy)
 
-        # DEBUG
-        # print(
-        #     f"[RandomOcclusionObjectAware] Image size: {img_h}x{img_w}, Objects: {num_total_objects}")
+        
 
         # Decide whether to apply occlusion.
         apply_occlusion = (random.random() <= self.prob) and (
             num_total_objects > 0)
 
-        # print(
-        #     f"[RandomOcclusionObjectAware] Apply occlusion: {apply_occlusion} (prob={self.prob})")
+        
 
         mask = torch.zeros((img_h, img_w), dtype=torch.bool, device=img.device)
 
         if apply_occlusion:
-            # --- 2. Calculate Target Occlusion Count ---
+            
             min_occluded = math.ceil(
                 self.min_occlusion_perc * num_total_objects)
             max_occluded = math.floor(
                 self.max_occlusion_perc * num_total_objects)
 
-            # Handle cases with very few objects - RELAXED
+            
             if num_total_objects < 4:
                 min_occluded = 1
-                # ← Allow up to 2 objects
                 max_occluded = min(2, num_total_objects)
 
-            # print(
-            #     f"[RandomOcclusionObjectAware] Target: {min_occluded}-{max_occluded} occluded out of {num_total_objects}")
-
-            # --- 3. Generate-and-Test Loop to Find a Valid Mask ---
+            
             found_valid = False
             for attempt in range(self.max_attempts):
                 candidate_mask = torch.zeros(
@@ -152,16 +145,11 @@ class RandomOcclusionObjectAware:
 
                 # Check if the condition is met
                 if min_occluded <= num_occluded_in_mask <= max_occluded:
-                    mask = candidate_mask
-                    # print(
-                    #     f"[RandomOcclusionObjectAware] ✓ Found valid mask on attempt {attempt+1}: {num_occluded_in_mask}/{num_total_objects} objects occluded")
+                    mask = candidate_mask  
                     found_valid = True
-                    break  # Success!
+                    break  # Success
 
             if not found_valid:
-                # Fallback: Just create a random patch anyway
-                # print(
-                #     f"[RandomOcclusionObjectAware] ✗ Failed to find valid mask after {self.max_attempts} attempts, using random patch")
                 max_h, max_w = min(img_h, self.max_patch_size), min(
                     img_w, self.max_patch_size)
                 if max_h > self.min_patch_dim and max_w > self.min_patch_dim:
@@ -171,11 +159,10 @@ class RandomOcclusionObjectAware:
                     y1 = random.randint(0, max(1, img_h - patch_h))
                     mask[y1:y1 + patch_h, x1:x1 + patch_w] = True
 
-        # --- 4. Finalize ---
+        
         target['occlusion_mask'] = mask
 
-        # print(
-        #     f"[RandomOcclusionObjectAware] Final mask: {mask.sum().item()} pixels occluded")
+        
 
         return img, target
 
@@ -371,7 +358,7 @@ def make_coco_transforms(image_set, fix_size=False, strong_aug=False, args=None)
 
     if image_set == 'train':
 
-        # Define the occlusion transform once
+        
         if args.masking_strategy =='random_patch':
             occlusion_transform = RandomOcclusion(patch_size=args.mask_patch_size, prob=args.mask_patch_prob)
         elif args.masking_strategy == 'object_aware':
@@ -464,9 +451,7 @@ def build_odvg(image_set, args, datasetinfo):
     dataset = ODVGDataset(img_folder, ann_file, label_map, paraphrase_map=(paraphrase_map if image_set.lower()=='train' else None), is_train=image_set.lower()=='train', max_labels=args.max_labels,
             transforms=make_coco_transforms(image_set, fix_size=args.fix_size, strong_aug=strong_aug, args=args), 
     )
-    # dataset = ODVGDataset(img_folder, ann_file, label_map, max_labels=args.max_labels,
-    #         transforms=make_coco_transforms(image_set, fix_size=args.fix_size, strong_aug=strong_aug, args=args), 
-    # )
+    
     return dataset
 
 

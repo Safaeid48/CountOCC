@@ -24,24 +24,23 @@ def get_args_parser():
     """
     parser = argparse.ArgumentParser("Testing on Capture using local images + local JSON", add_help=False)
 
-    # --- Model / Config ---
+    
     parser.add_argument("--config", default="./config/cfg_fsc147_vit_b_test.py",
                         help="Path to the model config (.py) file")
     parser.add_argument("--pretrain_model_path", required=True,
                         help="Path to the pre-trained checkpoint (.pth)")
 
-    # --- Data ---
-    # <<< MODIFIED: Updated default path for Capture dataset
-    parser.add_argument("--images_path", default="/media/rmedu/F/SAFAEID/CountGDIdeas-COUNTGD-FIMEQ/data/Capture/real_dataset",
+    
+    parser.add_argument("--images_path", default="./data/Capture/real_dataset",
                         help="Path to the folder containing Capture images")
-    # <<< MODIFIED: Changed default to be the local file you uploaded
-    parser.add_argument("--annotations_json", default="./real_metadata_updated.json",
+    
+    parser.add_argument("--annotations_json", default="./real_dataset_updated.json",
                         help="Path to local Capture COCO-like annotations with occlusion_box")
 
-    # --- Eval / Viz ---
+    
     parser.add_argument("--confidence_thresh", type=float, default=0.23,
                         help="Confidence threshold for filtering predictions")
-    # <<< MODIFIED: Updated default path for Capture results
+    
     parser.add_argument("--output_dir", default="./data/CAPTURE_OCC_best",
                         help="Directory to save visualization images and results")
     parser.add_argument("--use_exemplars", action="store_true",
@@ -49,7 +48,7 @@ def get_args_parser():
     parser.add_argument("--save_all", action="store_true",
                         help="Save visualization for every image (otherwise, only save if GT == Pred)")
 
-    # --- Runtime ---
+    
     parser.add_argument("--device", default="cuda",
                         help="Device to use for inference (e.g. 'cuda' or 'cpu')")
     parser.add_argument("--options", nargs="+", action=DictAction,
@@ -77,11 +76,11 @@ def get_annotations_from_json(json_path):
             "count": int,
             "visible_count": int,
             "occluded_count": int,
-            "boxes": List[[x1,y1,x2,y2], ...], # GT boxes
+            "boxes": List[[x1,y1,x2,y2], ...], 
             "visible_boxes": List,
             "occluded_boxes": List,
-            "occlusion_box": [x1,y1,x2,y2],   # single occlusion box per image
-            "category_name": str             # <<< NEW: Category name for caption
+            "occlusion_box": [x1,y1,x2,y2],   
+            "category_name": str             
         }
     """
     if not os.path.exists(json_path):
@@ -90,13 +89,13 @@ def get_annotations_from_json(json_path):
     with open(json_path, "r") as f:
         data = json.load(f)
 
-    # Map image_id -> file_name
+    
     images = {img["id"]: img["file_name"] for img in data.get("images", [])}
     
-    # <<< NEW: Map category_id -> category_name
+    
     categories = {cat["id"]: cat["name"] for cat in data.get("categories", [])}
 
-    # Pre-initialize holders
+    
     annotations = {
         fname: {
             "count": 0, "visible_count": 0, "occluded_count": 0,
@@ -105,15 +104,14 @@ def get_annotations_from_json(json_path):
         for fname in images.values()
     }
 
-    # Iterate per-annotation; accumulate boxes and set occlusion_box/category exactly once per image
+   
     for ann in data.get("annotations", []):
         img_id = ann["image_id"]
         fname = images.get(img_id)
         if fname is None:
             continue
 
-        # --- Occlusion Box ---
-        # occlusion_box must be present and consistent across all anns for this image
+        
         occ_box = ann["occlusion_box"]
         if not (isinstance(occ_box, (list, tuple)) and len(occ_box) == 4):
             raise ValueError(f"Bad occlusion_box for image '{fname}': {occ_box}")
@@ -122,35 +120,34 @@ def get_annotations_from_json(json_path):
         if "occlusion_box" not in annotations[fname]:
             annotations[fname]["occlusion_box"] = occ_box
         else:
-            # sanity check consistency
+            
             if tuple(annotations[fname]["occlusion_box"]) != tuple(occ_box):
                 raise ValueError(
                     f"Inconsistent occlusion_box for image '{fname}': "
                     f"{annotations[fname]['occlusion_box']} vs {occ_box}"
                 )
 
-        # --- Category Name ---
-        # <<< NEW: Get and check category name consistency
+        
         cat_id = ann["category_id"]
-        cat_name = categories.get(cat_id, "object") # Default to "object" if not found
+        cat_name = categories.get(cat_id, "object") 
         
         if "category_name" not in annotations[fname]:
             annotations[fname]["category_name"] = cat_name
         else:
-            # sanity check consistency
+            
             if annotations[fname]["category_name"] != cat_name:
                  raise ValueError(
                     f"Inconsistent category_name for image '{fname}': "
                     f"{annotations[fname]['category_name']} vs {cat_name}"
                 )
 
-        # --- Bounding Box ---
+        
         # Convert bbox to [x1,y1,x2,y2]
         bbox_xywh = ann["bbox"]
         xyxy = _xywh_to_xyxy(bbox_xywh)
         annotations[fname]["boxes"].append(xyxy)
 
-        # --- Visible/Occluded Check ---
+        
         # We check if the *center* of the box is inside the occlusion_box
         x, y, w, h = bbox_xywh
         center_x = x + w / 2
@@ -192,10 +189,10 @@ def build_model_and_transforms(args):
     if args.options is not None:
         cfg.merge_from_dict(args.options)
 
-    # Default text encoder unless overridden upstream
+    
     cfg.merge_from_dict({"text_encoder_type": "checkpoints/bert-base-uncased"})
 
-    # Push cfg entries onto args for builder compatibility
+    
     for k, v in cfg._cfg_dict.to_dict().items():
         if not hasattr(args, k):
             setattr(args, k, v)
@@ -219,11 +216,11 @@ def build_model_and_transforms(args):
     if build_func is None:
         # Try dict-like access if available
         try:
-            build_func = MODULE_BUILD_FUNCS[args.modelname]  # may work if Registry implements __getitem__
+            build_func = MODULE_BUILD_FUNCS[args.modelname]  
         except Exception:
             pass
     if build_func is None:
-        # Try to list available keys/names for a helpful error
+        
         available = []
         for attr in ("module_dict", "keys", "_module_dict"):
             if hasattr(MODULE_BUILD_FUNCS, attr):
@@ -320,10 +317,10 @@ def build_occlusion_mask(occ_box_xyxy, orig_w, orig_h, out_w, out_h, device):
     return mask
 
 def main(args):
-    # 1) Load annotations (gt boxes + single occlusion_box per image)
+    
     annotations = get_annotations_from_json(args.annotations_json)
 
-    # 2) Build model & transforms
+    
     model, transform = build_model_and_transforms(args)
     os.makedirs(args.output_dir, exist_ok=True)
 
@@ -335,7 +332,7 @@ def main(args):
     abs_errs_occluded = []
     results_log = []  # List to store results
 
-    # 3) Evaluate images
+    
     for f_name, data in tqdm(annotations.items(), desc="Evaluating Local Capture Images"):
         img_path = os.path.join(args.images_path, f_name)
         if not os.path.exists(img_path):
@@ -352,11 +349,11 @@ def main(args):
         gt_boxes = data["boxes"]
         occ_box = data["occlusion_box"]
         
-        # <<< MODIFIED: Get category name for caption
-        cat_name = data.get("category_name", "object") # Default to "object"
-        caption = f"{cat_name} ." # Add the " ." suffix like in the original script
+        
+        cat_name = data.get("category_name", "object") 
+        caption = f"{cat_name} ." 
 
-        # Optional exemplar logic (unchanged)
+        # Optional exemplar logic 
         exemplars = []
         if args.use_exemplars and len(gt_boxes) > 0:
             if len(gt_boxes) > 1:
@@ -380,15 +377,14 @@ def main(args):
 
 
         with torch.no_grad():
-            # The model expects the mask to be float if doing interpolation,
-            # so we cast it here.
+            
             model_input_mask = occ_mask_with_batch.float() if args.use_inpainting else None
 
             out = model(
                 input_image.unsqueeze(0),
                 [input_exemplars],
                 [torch.tensor([0]).to(device)],
-                # <<< MODIFIED: Use dynamic caption
+                
                 captions=[caption],
                 occlusion_mask=model_input_mask,
             )
@@ -443,7 +439,7 @@ def main(args):
             visualize_and_save(input_image_pil, boxes, save_path)
 
 
-    # 4) Aggregate metrics
+   
     if len(abs_errs_total) == 0:
         print("\nNo images were processed. Check 'images_path' and filename consistency.")
         return

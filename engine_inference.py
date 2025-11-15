@@ -370,7 +370,7 @@ def get_count_errs(
     tokenized_captions,
     input_captions,
     predictor=None,
-    occlusion_masks=None, # ### MODIFICATION: Added occlusion_masks argument
+    occlusion_masks=None,
 ):
     logits = outputs["pred_logits"].sigmoid()
     boxes = outputs["pred_boxes"]
@@ -409,30 +409,30 @@ def get_count_errs(
         gt_count = targets[sample_ind]["labels_uncropped"].shape[0]
         initial_pred_cnt = sample_logits.shape[0]
 
-        # ### MODIFICATION START: Calculate occluded and visible counts ###
+        
         gt_occluded_count, gt_visible_count = 0, 0
         pred_occluded_count, pred_visible_count = 0, 0
 
-        # Determine GT counts by checking the center of GT boxes against the occlusion mask
+        
         if occlusion_masks is not None and 'boxes' in targets[sample_ind]:
             occlusion_mask = occlusion_masks[sample_ind].cpu()
             mask_h, mask_w = occlusion_mask.shape
-            gt_boxes = targets[sample_ind]['boxes'].cpu() # Assumes normalized [cx, cy, w, h] format
+            gt_boxes = targets[sample_ind]['boxes'].cpu() 
             
-            # Ensure the number of boxes matches the label count
+            
             if len(gt_boxes) == gt_count:
                 for gt_box in gt_boxes:
                     mask_x = min(max(0, int(gt_box[0] * mask_w)), mask_w - 1)
                     mask_y = min(max(0, int(gt_box[1] * mask_h)), mask_h - 1)
-                    if occlusion_mask[mask_y, mask_x] == 1: # Assuming 1 means occluded
+                    if occlusion_mask[mask_y, mask_x] == 1: 
                         gt_occluded_count += 1
                 gt_visible_count = gt_count - gt_occluded_count
-            else: # Fallback if box count doesn't match
+            else: 
                 gt_visible_count = gt_count
-        else: # If no mask or boxes, assume all are visible
+        else: 
             gt_visible_count = gt_count
 
-        # Determine Predicted counts for initial detections
+        
         if occlusion_masks is not None and initial_pred_cnt > 0:
             occlusion_mask = occlusion_masks[sample_ind].cpu()
             mask_h, mask_w = occlusion_mask.shape
@@ -443,9 +443,9 @@ def get_count_errs(
                 if occlusion_mask[mask_y, mask_x] == 1:
                     pred_occluded_count += 1
             pred_visible_count = initial_pred_cnt - pred_occluded_count
-        else: # If no mask, assume all are visible
+        else: 
             pred_visible_count = initial_pred_cnt
-        # ### MODIFICATION END ###
+        
 
         pred_cnt = initial_pred_cnt
 
@@ -900,10 +900,9 @@ def get_count_errs(
                 sample_boxes[:, :2].cpu().numpy(),
             )
 
-        # ### MODIFICATION START: Create new print statements ###
+        
         final_pred_cnt = pred_cnt
 
-        # Scale the visible/occluded breakdown based on the final count
         if initial_pred_cnt > 0:
             visible_ratio = pred_visible_count / initial_pred_cnt
             final_pred_visible = final_pred_cnt * visible_ratio
@@ -912,10 +911,10 @@ def get_count_errs(
             final_pred_visible = 0
             final_pred_occluded = 0
         
-        # New print statements with detailed counts
+        
         print(f"GT Count: {gt_count} (Visible: {gt_visible_count}, Occluded: {gt_occluded_count})")
         print(f"Predicted Count: {final_pred_cnt:.2f} (Visible: {final_pred_visible:.2f}, Occluded: {final_pred_occluded:.2f})")
-        # ### MODIFICATION END ###
+       
 
         abs_errs.append(np.abs(gt_count - pred_cnt))
 

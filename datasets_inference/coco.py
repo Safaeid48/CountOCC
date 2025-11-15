@@ -465,18 +465,7 @@ class ConvertCocoPolysToMask(object):
         if anno and 'occlusion_box' in anno[0]:
              occlusion_box = anno[0].get('occlusion_box')
 
-        # target = {} 
-        # target["image_id"] = image_id_tensor
-
-        # if occlusion_box:
-        #     # Create a mask tensor from the coordinates
-        #     occlusion_mask = torch.zeros((int(h), int(w)), dtype=torch.bool)
-        #     x1, y1, x2, y2 = occlusion_box
-        #     occlusion_mask[int(y1):int(y2), int(x1):int(x2)] = True
-        #     target['occlusion_mask'] = occlusion_mask
-        # else:
-        #     # If no occlusion, create an empty mask
-        #     target['occlusion_mask'] = torch.zeros((int(h), int(w)), dtype=torch.bool)
+        
 
         anno = [obj for obj in anno if 'iscrowd' not in obj or obj['iscrowd'] == 0]
 

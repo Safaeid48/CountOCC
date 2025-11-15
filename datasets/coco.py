@@ -333,7 +333,7 @@ class RandomOcclusion:
     def __init__(self, patch_size=32, prob=0.5):
         self.max_patch_size = patch_size
         self.prob = prob
-        self.min_patch_dim = 128  # Minimum size for a patch dimension to be meaningful
+        self.min_patch_dim = 128  
 
     def __call__(self, img, target):
         # Only apply occlusion with a certain probability
@@ -368,7 +368,7 @@ class RandomOcclusion:
 
 class RandomOcclusionObjectAware:
     """
-    MODIFIED: Artificially creates a random rectangular occlusion that is constrained
+    Artificially creates a random rectangular occlusion that is constrained
     to occlude a specific percentage (25% to 40%) of the ground truth objects.
     This provides a more consistent training signal for amodal counting.
     """
@@ -377,14 +377,14 @@ class RandomOcclusionObjectAware:
         self.max_patch_size = patch_size
         self.prob = prob
         self.min_patch_dim = 128
-        self.min_occlusion_perc = 0.15  # ← LOWERED from 0.20
-        self.max_occlusion_perc = 0.50  # ← RAISED from 0.45
-        self.max_attempts = 50  # ← INCREASED from 20
+        self.min_occlusion_perc = 0.15  
+        self.max_occlusion_perc = 0.50  
+        self.max_attempts = 50  
 
     def __call__(self, img, target):
         img_h, img_w = img.shape[1:]
 
-        # --- 1. Initial Checks ---
+        
         # Un-normalize GT boxes to pixel coordinates
         orig_h, orig_w = target['size'].tolist()
         scale_fct = torch.tensor(
@@ -393,42 +393,37 @@ class RandomOcclusionObjectAware:
 
         num_total_objects = len(gt_boxes_unnorm_xyxy)
 
-        # DEBUG
-        # print(
-        #     f"[RandomOcclusionObjectAware] Image size: {img_h}x{img_w}, Objects: {num_total_objects}")
+        
 
         # Decide whether to apply occlusion.
         apply_occlusion = (random.random() <= self.prob) and (
             num_total_objects > 0)
 
-        # print(
-        #     f"[RandomOcclusionObjectAware] Apply occlusion: {apply_occlusion} (prob={self.prob})")
+        
 
         mask = torch.zeros((img_h, img_w), dtype=torch.bool, device=img.device)
 
         if apply_occlusion:
-            # --- 2. Calculate Target Occlusion Count ---
+            
             min_occluded = math.ceil(
                 self.min_occlusion_perc * num_total_objects)
             max_occluded = math.floor(
                 self.max_occlusion_perc * num_total_objects)
 
-            # Handle cases with very few objects - RELAXED
+            
             if num_total_objects < 4:
                 min_occluded = 1
-                # ← Allow up to 2 objects
+                
                 max_occluded = min(2, num_total_objects)
 
-            # print(
-            #     f"[RandomOcclusionObjectAware] Target: {min_occluded}-{max_occluded} occluded out of {num_total_objects}")
+            
 
-            # --- 3. Generate-and-Test Loop to Find a Valid Mask ---
             found_valid = False
             for attempt in range(self.max_attempts):
                 candidate_mask = torch.zeros(
                     (img_h, img_w), dtype=torch.bool, device=img.device)
 
-                # Use object-aware placement to increase efficiency
+                
                 target_box = gt_boxes_unnorm_xyxy[random.randint(
                     0, num_total_objects - 1)]
                 center_x = (
@@ -439,7 +434,7 @@ class RandomOcclusionObjectAware:
                 max_h, max_w = min(img_h, self.max_patch_size), min(
                     img_w, self.max_patch_size)
                 if max_h <= self.min_patch_dim or max_w <= self.min_patch_dim:
-                    continue  # Skip if image is too small for a valid patch
+                    continue  
 
                 patch_h = random.randint(self.min_patch_dim, max_h)
                 patch_w = random.randint(self.min_patch_dim, max_w)
@@ -451,7 +446,7 @@ class RandomOcclusionObjectAware:
 
                 candidate_mask[y1:y1 + patch_h, x1:x1 + patch_w] = True
 
-                # Test the candidate mask
+                
                 centers = (
                     gt_boxes_unnorm_xyxy[:, :2] + gt_boxes_unnorm_xyxy[:, 2:]) / 2
                 centers_scaled_x = (
@@ -466,15 +461,13 @@ class RandomOcclusionObjectAware:
                 # Check if the condition is met
                 if min_occluded <= num_occluded_in_mask <= max_occluded:
                     mask = candidate_mask
-                    # print(
-                    #     f"[RandomOcclusionObjectAware] ✓ Found valid mask on attempt {attempt+1}: {num_occluded_in_mask}/{num_total_objects} objects occluded")
+                    
                     found_valid = True
-                    break  # Success!
+                    break  # Success
 
             if not found_valid:
                 # Fallback: Just create a random patch anyway
-                # print(
-                #     f"[RandomOcclusionObjectAware] ✗ Failed to find valid mask after {self.max_attempts} attempts, using random patch")
+                
                 max_h, max_w = min(img_h, self.max_patch_size), min(
                     img_w, self.max_patch_size)
                 if max_h > self.min_patch_dim and max_w > self.min_patch_dim:
@@ -484,11 +477,10 @@ class RandomOcclusionObjectAware:
                     y1 = random.randint(0, max(1, img_h - patch_h))
                     mask[y1:y1 + patch_h, x1:x1 + patch_w] = True
 
-        # --- 4. Finalize ---
+        
         target['occlusion_mask'] = mask
 
-        # print(
-        #     f"[RandomOcclusionObjectAware] Final mask: {mask.sum().item()} pixels occluded")
+        
 
         return img, target
 
@@ -499,7 +491,7 @@ class CocoDetection(torchvision.datasets.CocoDetection):
         self.paraphrase_map = paraphrase_map or {}
         self.label_map = label_map or {}
         self.is_train = is_train
-        # self.prepare = ConvertCocoPolysToMask(return_masks)
+        
         self.prepare = ConvertCocoPolysToMask(
             return_masks,
             paraphrase_map=self.paraphrase_map,
@@ -606,23 +598,10 @@ class ConvertCocoPolysToMask(object):
         if anno and 'occlusion_box' in anno[0]:
              occlusion_box = anno[0].get('occlusion_box')
 
-        # target = {} 
-        # target["image_id"] = image_id_tensor
-
-        # if occlusion_box:
-        #     # Create a mask tensor from the coordinates
-        #     occlusion_mask = torch.zeros((int(h), int(w)), dtype=torch.bool)
-        #     x1, y1, x2, y2 = occlusion_box
-        #     occlusion_mask[int(y1):int(y2), int(x1):int(x2)] = True
-        #     target['occlusion_mask'] = occlusion_mask
-        # else:
-        #     # If no occlusion, create an empty mask
-        #     target['occlusion_mask'] = torch.zeros((int(h), int(w)), dtype=torch.bool)
-
         anno = [obj for obj in anno if 'iscrowd' not in obj or obj['iscrowd'] == 0]
 
         boxes = [obj["bbox"] for obj in anno]
-        # guard against no boxes via resizing
+        
         boxes = torch.as_tensor(boxes, dtype=torch.float32).reshape(-1, 4)
         boxes[:, 2:] += boxes[:, :2]
         boxes[:, 0::2].clamp_(min=0, max=w)
@@ -644,14 +623,13 @@ class ConvertCocoPolysToMask(object):
                 keypoints = keypoints.view(num_keypoints, -1, 3)
 
         keep = (boxes[:, 3] > boxes[:, 1]) & (boxes[:, 2] > boxes[:, 0])
-        # boxes = boxes[keep]
-        # classes = classes[keep]
+        
         if self.return_masks:
             masks = masks[keep]
         if keypoints is not None:
             keypoints = keypoints[keep]
 
-        # target = {}
+        
         new_target={}
         new_target["image_id"]=image_id_tensor
         new_target["boxes"] = boxes[keep]
@@ -669,7 +647,7 @@ class ConvertCocoPolysToMask(object):
 
         if self.return_masks:
             new_target["masks"] = masks
-        # target["image_id"] = image_id
+       
         if keypoints is not None:
             new_target["keypoints"] = keypoints
 
@@ -682,8 +660,7 @@ class ConvertCocoPolysToMask(object):
         new_target["orig_size"] = torch.as_tensor([int(h), int(w)])
         new_target["size"] = torch.as_tensor([int(h), int(w)])
 
-        # ---- Add cap_id_list from category_id (labels), and train-only paraphrase caption ----
-        # build cap_id_list as locals
+        
         lbls = new_target.get('labels', None)
         if lbls is not None:
             ids = [int(x) for x in (lbls.tolist() if hasattr(lbls, 'tolist') else lbls)]
@@ -698,10 +675,10 @@ class ConvertCocoPolysToMask(object):
                     if not pool:
                         pool = [self.label_map.get(key, 'object')]
                     words.append(random.choice(pool))
-                # cap_list_para = words
+                
                 cap_list_para = ' . '.join(words) + ' .'
 
-            # attach AFTER new_target exists
+            
             if self.is_train:
                 new_target['cap_id_list'] = cap_id_list
                 if cap_list_para is not None:
@@ -744,12 +721,11 @@ def make_coco_transforms(image_set, fix_size=False, strong_aug=False, args=None)
         'scales2_resize': scales2_resize,
         'scales2_crop': scales2_crop
     }
-    # print("data_aug_params:", json.dumps(datadict_for_print, indent=2))
+    
 
     if image_set == 'train':
 
-        # Define the occlusion transform once
-        # occlusion_transform = RandomOcclusion(patch_size=args.mask_patch_size, prob=args.mask_patch_prob)
+        
         if args.masking_strategy == 'random_patch':
             occlusion_transform = RandomOcclusion(
                 patch_size=args.mask_patch_size, prob=args.mask_patch_prob)
@@ -918,11 +894,7 @@ def build(image_set, args, datasetinfo):
         label_map=label_map,             # NEW
         is_train=image_set.lower()=='train',  # NEW
     )
-    # dataset = CocoDetection(img_folder, ann_file, 
-    #         transforms=make_coco_transforms(image_set, fix_size=args.fix_size, strong_aug=strong_aug, args=args), 
-    #         return_masks=args.masks,
-    #         aux_target_hacks=None,
-    #     )
+    
     return dataset
 
 

@@ -24,19 +24,19 @@ def get_args_parser():
     """
     parser = argparse.ArgumentParser("Testing on CARPK using local images + local JSON", add_help=False)
 
-    # --- Model / Config ---
+    
     parser.add_argument("--config", default="./config/cfg_fsc147_vit_b_test.py",
                         help="Path to the model config (.py) file")
     parser.add_argument("--pretrain_model_path", required=True,
                         help="Path to the pre-trained checkpoint (.pth)")
 
-    # --- Data ---
+    
     parser.add_argument("--images_path", required=True,
                         help="Path to the folder containing CARPK images (e.g., JPEGImages)")
     parser.add_argument("--annotations_json", default="./carpk_occ.json",
                         help="Path to local CARPK COCO-like annotations with occlusion_box")
 
-    # --- Eval / Viz ---
+    
     parser.add_argument("--confidence_thresh", type=float, default=0.23,
                         help="Confidence threshold for filtering predictions")
     parser.add_argument("--output_dir", default="./data/CARPK_OCC_best",
@@ -46,7 +46,7 @@ def get_args_parser():
     parser.add_argument("--save_all", action="store_true",
                         help="Save visualization for every image (otherwise only if GT == Pred)")
 
-    # --- Runtime ---
+    
     parser.add_argument("--device", default="cuda",
                         help="Device to use for inference (e.g. 'cuda' or 'cpu')")
     parser.add_argument("--options", nargs="+", action=DictAction,
@@ -275,10 +275,10 @@ def build_occlusion_mask(occ_box_xyxy, orig_w, orig_h, out_w, out_h, device):
 
 
 def main(args):
-    # 1) Load annotations
+    
     annotations = get_annotations_from_json(args.annotations_json)
 
-    # 2) Build model & transforms
+    
     model, transform = build_model_and_transforms(args)
     os.makedirs(args.output_dir, exist_ok=True)
 
@@ -288,7 +288,7 @@ def main(args):
     abs_errs_total, abs_errs_visible, abs_errs_occluded = [], [], []
     results_log = []
 
-    # 3) Evaluate images
+    
     for f_name, data in tqdm(annotations.items(), desc="Evaluating Local CARPK Images"):
         img_path = os.path.join(args.images_path, f_name)
         if not os.path.exists(img_path):
@@ -374,7 +374,7 @@ def main(args):
                 save_path = os.path.join(args.output_dir, f"{stem}_detection_perfect.png")
                 visualize_and_save(input_image_pil, boxes, save_path)
 
-    # 4) Aggregate metrics
+    
     if len(abs_errs_total) == 0:
         print("\nNo images were processed. Check 'images_path' and filename consistency.")
         return

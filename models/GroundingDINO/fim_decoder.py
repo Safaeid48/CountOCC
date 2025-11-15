@@ -1,4 +1,3 @@
-# --- add imports / keep existing ---
 import copy
 import torch
 from torch import nn
@@ -17,7 +16,6 @@ class FIMDecoder(nn.Module):
                 memory_key_padding_mask=None,
                 pos=None,
                 query_pos=None,
-                # NEW: prompt conditioning
                 cond_memory=None,
                 cond_pos=None,
                 cond_memory_key_padding_mask=None):
@@ -45,9 +43,8 @@ class FIMDecoderLayer(nn.Module):
                  activation="relu", normalize_before=False, batch_first=True):
         super().__init__()
         self.self_attn = nn.MultiheadAttention(d_model, nhead, dropout=dropout, batch_first=batch_first)
-        self.multihead_attn = nn.MultiheadAttention(d_model, nhead, dropout=dropout, batch_first=batch_first)  # image memory
-        # NEW: prompt-conditioning attention
-        self.cond_attn = nn.MultiheadAttention(d_model, nhead, dropout=dropout, batch_first=batch_first)       # prompt memory
+        self.multihead_attn = nn.MultiheadAttention(d_model, nhead, dropout=dropout, batch_first=batch_first) 
+        self.cond_attn = nn.MultiheadAttention(d_model, nhead, dropout=dropout, batch_first=batch_first)       
 
         self.linear1 = nn.Linear(d_model, dim_feedforward)
         self.dropout = nn.Dropout(dropout)
@@ -55,11 +52,11 @@ class FIMDecoderLayer(nn.Module):
 
         self.norm1 = nn.LayerNorm(d_model)
         self.norm2 = nn.LayerNorm(d_model)
-        self.norm_cond = nn.LayerNorm(d_model)   # NEW
+        self.norm_cond = nn.LayerNorm(d_model)  
         self.norm3 = nn.LayerNorm(d_model)
         self.dropout1 = nn.Dropout(dropout)
         self.dropout2 = nn.Dropout(dropout)
-        self.dropout_cond = nn.Dropout(dropout)  # NEW
+        self.dropout_cond = nn.Dropout(dropout) 
         self.dropout3 = nn.Dropout(dropout)
 
         self.activation = nn.ReLU(inplace=True) if activation == "relu" else nn.GELU()
@@ -75,17 +72,16 @@ class FIMDecoderLayer(nn.Module):
                 memory_key_padding_mask=None,
                 pos=None,
                 query_pos=None,
-                # NEW: prompt-conditioning inputs
                 cond_memory=None,
                 cond_pos=None,
                 cond_memory_key_padding_mask=None):
-        # 1) self-attn over queries
+        
         q = k = self.with_pos_embed(tgt, query_pos)
         tgt2 = self.self_attn(q, k, value=tgt, attn_mask=tgt_mask,
                               key_padding_mask=tgt_key_padding_mask)[0]
         tgt = self.norm1(tgt + self.dropout1(tgt2))
 
-        # 2) cross-attn to visible image tokens
+        #cross-attn to visible image tokens
         tgt2 = self.multihead_attn(
             query=self.with_pos_embed(tgt, query_pos),
             key=self.with_pos_embed(memory, pos),
@@ -95,7 +91,7 @@ class FIMDecoderLayer(nn.Module):
         )[0]
         tgt = self.norm2(tgt + self.dropout2(tgt2))
 
-        # 3) NEW: cross-attn to prompt tokens (text + exemplars)
+        #cross-attn to prompt tokens (text + exemplars)
         if cond_memory is not None:
             tgt2 = self.cond_attn(
                 query=self.with_pos_embed(tgt, query_pos),
@@ -104,8 +100,7 @@ class FIMDecoderLayer(nn.Module):
                 key_padding_mask=cond_memory_key_padding_mask
             )[0]
             tgt = self.norm_cond(tgt + self.dropout_cond(tgt2))
-
-        # 4) FFN
+            
         tgt2 = self.linear2(self.dropout(self.activation(self.linear1(tgt))))
         tgt = self.norm3(tgt + self.dropout3(tgt2))
         return tgt
