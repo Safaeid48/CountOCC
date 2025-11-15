@@ -1,0 +1,1 @@
+python create_occlusion_dataset_capped.py --input_anno ../data/fsc147_gdino/fsc147_coco/coco_val_exemplars.json --output_anno ../data/fsc147_gdino/fsc147_coco/coco_val_exemplars_occluded_capped.json --input_img_dir ../../DATASETS/FSC147/images_384_VarV2  --output_img_dir ../../DATASETS/FSC147/images_384_VarV2_occluded_capped

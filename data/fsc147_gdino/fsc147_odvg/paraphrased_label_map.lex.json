@@ -1,0 +1,2636 @@
+{
+  "0": {
+    "group": "bottle",
+    "synonym": [
+      "bottleful",
+      "vessel",
+      "container",
+      "nursing bottle",
+      "feeding bottle"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "containerful",
+      "vessel",
+      "container"
+    ],
+    "meronym": [
+      "bottle cap",
+      "bottlecap",
+      "bottle neck",
+      "mouth",
+      "nipple"
+    ]
+  },
+  "1": {
+    "group": "roll",
+    "synonym": [
+      "axial motion",
+      "roller",
+      "whorl",
+      "gyre",
+      "bankroll",
+      "pealing",
+      "peal",
+      "drum roll",
+      "rolling",
+      "curlicue",
+      "paradiddle",
+      "axial rotation",
+      "roster",
+      "coil",
+      "bowl",
+      "long loaf of French bread",
+      "cast",
+      "rolling wave",
+      "curl",
+      "scroll",
+      "ringlet",
+      "bun"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "bread",
+      "finances",
+      "gait",
+      "propulsion",
+      "gyration",
+      "cylinder",
+      "list",
+      "actuation",
+      "wave",
+      "holograph",
+      "breadstuff",
+      "manuscript",
+      "round shape",
+      "funds",
+      "staff of life",
+      "moving ridge",
+      "rotation",
+      "sound",
+      "flight maneuver",
+      "throw",
+      "cash in hand",
+      "film",
+      "listing",
+      "revolution"
+    ],
+    "meronym": []
+  },
+  "2": {
+    "group": "ball",
+    "synonym": [
+      "lump",
+      "orb",
+      "clod",
+      "testis",
+      "orchis",
+      "sphere",
+      "egg",
+      "clump",
+      "testicle",
+      "round object",
+      "nut",
+      "chunk",
+      "ballock",
+      "lucille ball",
+      "glob",
+      "globe",
+      "bollock",
+      "musket ball",
+      "formal"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "delivery",
+      "body structure",
+      "anatomical structure",
+      "dance",
+      "bodily structure",
+      "pitch",
+      "sphere",
+      "baseball",
+      "thing",
+      "gonad",
+      "structure",
+      "agglomeration",
+      "sex gland",
+      "toy",
+      "pellet",
+      "object",
+      "complex body part",
+      "game equipment",
+      "baseball game",
+      "male reproductive gland",
+      "plaything",
+      "shot"
+    ],
+    "meronym": [
+      "spermatic cord",
+      "testicular vein",
+      "ductus deferens",
+      "testicular artery",
+      "promenade",
+      "seminiferous tubule",
+      "internal spermatic artery",
+      "arteria testicularis",
+      "vas deferens",
+      "epididymis",
+      "rete testis",
+      "vena testicularis"
+    ]
+  },
+  "3": {
+    "group": "banana",
+    "synonym": [
+      "yellow fruit",
+      "fruit",
+      "banana tree"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "herbaceous plant",
+      "herb",
+      "fruit",
+      "edible fruit"
+    ],
+    "meronym": [
+      "banana flesh",
+      "banana peel"
+    ]
+  },
+  "4": {
+    "group": "bead",
+    "synonym": [
+      "jewel",
+      "beadwork",
+      "astragal",
+      "drop",
+      "beading",
+      "pearl"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "gemstone",
+      "sphere",
+      "moulding",
+      "precious stone",
+      "jewelry",
+      "jewellery",
+      "molding"
+    ],
+    "meronym": []
+  },
+  "5": {
+    "group": "bee",
+    "synonym": [
+      "beetle",
+      "bug"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "hymenopteron",
+      "social gathering",
+      "hymenopteran",
+      "hymenopter",
+      "hymenopterous insect",
+      "arthropod",
+      "social affair"
+    ],
+    "meronym": []
+  },
+  "6": {
+    "group": "candle",
+    "synonym": [
+      "standard candle",
+      "taper",
+      "wax light",
+      "candela",
+      "cd",
+      "birthday cake decoration"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "candlepower unit",
+      "lamp",
+      "luminous intensity unit",
+      "lighter fuel"
+    ],
+    "meronym": [
+      "wax",
+      "wick",
+      "taper",
+      "candlewick"
+    ]
+  },
+  "7": {
+    "group": "biscuit",
+    "synonym": [
+      "cooky",
+      "cookie"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "quick bread",
+      "edible",
+      "cake"
+    ],
+    "meronym": []
+  },
+  "8": {
+    "group": "boat",
+    "synonym": [
+      "vessel",
+      "ship",
+      "gravy boat",
+      "gravy holder",
+      "sauceboat"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "watercraft",
+      "vessel",
+      "dish",
+      "craft"
+    ],
+    "meronym": [
+      "boat whistle",
+      "boat hull",
+      "boat deck"
+    ]
+  },
+  "9": {
+    "group": "bottle",
+    "synonym": [
+      "bottleful",
+      "vessel",
+      "container",
+      "nursing bottle",
+      "feeding bottle"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "containerful",
+      "vessel",
+      "container"
+    ],
+    "meronym": [
+      "bottle cap",
+      "bottlecap",
+      "bottle neck",
+      "mouth",
+      "nipple"
+    ]
+  },
+  "10": {
+    "group": "bowl",
+    "synonym": [
+      "sports stadium",
+      "trough",
+      "pipe bowl",
+      "arena",
+      "roll",
+      "bowlful",
+      "container",
+      "bowling ball",
+      "dish",
+      "stadium"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "incurvature",
+      "structure",
+      "incurvation",
+      "concavity",
+      "vessel",
+      "construction",
+      "concave shape",
+      "propulsion",
+      "ball",
+      "containerful",
+      "container",
+      "dish",
+      "actuation"
+    ],
+    "meronym": [
+      "thumbhole",
+      "finger hole",
+      "tiered seat",
+      "playing area",
+      "athletic field",
+      "playing field",
+      "standing room",
+      "field",
+      "field house",
+      "stand"
+    ]
+  },
+  "11": {
+    "group": "box",
+    "synonym": [
+      "corner",
+      "loge",
+      "package",
+      "boxwood",
+      "container",
+      "boxful",
+      "box seat"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "area",
+      "seat",
+      "bush",
+      "rectangle",
+      "container",
+      "plight",
+      "containerful",
+      "predicament",
+      "quandary",
+      "shrub",
+      "compartment",
+      "blow"
+    ],
+    "meronym": [
+      "lid",
+      "base",
+      "boxwood",
+      "box seat",
+      "turkish boxwood"
+    ]
+  },
+  "12": {
+    "group": "roll",
+    "synonym": [
+      "axial motion",
+      "roller",
+      "whorl",
+      "gyre",
+      "bankroll",
+      "pealing",
+      "peal",
+      "drum roll",
+      "rolling",
+      "curlicue",
+      "paradiddle",
+      "axial rotation",
+      "roster",
+      "coil",
+      "bowl",
+      "roll",
+      "cast",
+      "rolling wave",
+      "curl",
+      "scroll",
+      "ringlet",
+      "bun"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "bread",
+      "finances",
+      "gait",
+      "propulsion",
+      "gyration",
+      "cylinder",
+      "list",
+      "actuation",
+      "wave",
+      "holograph",
+      "breadstuff",
+      "manuscript",
+      "round shape",
+      "funds",
+      "staff of life",
+      "moving ridge",
+      "rotation",
+      "sound",
+      "flight maneuver",
+      "throw",
+      "cash in hand",
+      "film",
+      "listing",
+      "revolution"
+    ],
+    "meronym": []
+  },
+  "13": {
+    "group": "brick",
+    "synonym": [
+      "building block",
+      "construction material"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "ceramic",
+      "material",
+      "building material",
+      "construction component",
+      "good person"
+    ],
+    "meronym": [
+      "clay"
+    ]
+  },
+  "14": {
+    "group": "buffalo",
+    "synonym": [
+      "american bison",
+      "bison",
+      "american buffalo",
+      "old world buffalo",
+      "water buffalo",
+      "bison bison"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "bovid",
+      "bison",
+      "game",
+      "carnivore",
+      "mammal"
+    ],
+    "meronym": [
+      "buffalo"
+    ]
+  },
+  "15": {
+    "group": "bun",
+    "synonym": [
+      "roll",
+      "small loaf"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "bread",
+      "breadstuff",
+      "edible",
+      "staff of life"
+    ],
+    "meronym": []
+  },
+  "16": {
+    "group": "ring",
+    "synonym": [
+      "pack",
+      "hoop",
+      "band",
+      "annulus",
+      "halo",
+      "squid ring",
+      "gang",
+      "ringing",
+      "doughnut",
+      "tintinnabulation",
+      "mob",
+      "closed chain",
+      "anchor ring"
+    ],
+    "antonym": [
+      "open chain"
+    ],
+    "hypernym": [
+      "chain",
+      "band",
+      "sound",
+      "seafood",
+      "platform",
+      "slip",
+      "jewelry",
+      "jewellery",
+      "association",
+      "strip",
+      "toroid",
+      "chemical chain"
+    ],
+    "meronym": [
+      "mobster",
+      "canvas",
+      "canvass",
+      "gangster"
+    ]
+  },
+  "17": {
+    "group": "can",
+    "synonym": [
+      "behind",
+      "fanny",
+      "tin",
+      "container",
+      "bum",
+      "arse",
+      "nates",
+      "stern",
+      "rear",
+      "rump",
+      "tail",
+      "toilet",
+      "stool",
+      "butt",
+      "seat",
+      "ass",
+      "canful",
+      "lav",
+      "pot",
+      "potty",
+      "john",
+      "buns",
+      "prat",
+      "privy",
+      "tush"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "container",
+      "containerful",
+      "buoy",
+      "body part",
+      "room",
+      "plumbing fixture"
+    ],
+    "meronym": [
+      "stool",
+      "crapper",
+      "toilet bowl",
+      "toilet",
+      "toilet seat",
+      "can lid",
+      "pot",
+      "can",
+      "throne",
+      "potty",
+      "commode"
+    ]
+  },
+  "18": {
+    "group": "candle",
+    "synonym": [
+      "standard candle",
+      "taper",
+      "light",
+      "flame",
+      "wax light",
+      "candela",
+      "cd"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "lamp",
+      "candlepower unit",
+      "luminous intensity unit",
+      "flaming object",
+      "light source"
+    ],
+    "meronym": [
+      "wax",
+      "wick",
+      "taper",
+      "candlewick"
+    ]
+  },
+  "19": {
+    "group": "cap",
+    "synonym": [
+      "jacket",
+      "roof",
+      "hat",
+      "hood",
+      "crownwork",
+      "detonating device",
+      "ceiling",
+      "capital",
+      "crown",
+      "detonator",
+      "jacket crown",
+      "chapiter",
+      "pileus"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "headgear",
+      "protection",
+      "explosive device",
+      "top",
+      "plant part",
+      "cover",
+      "plant structure",
+      "natural covering",
+      "control",
+      "headdress",
+      "dental appliance",
+      "protective covering",
+      "covering",
+      "accessory",
+      "protective cover"
+    ],
+    "meronym": [
+      "earlap",
+      "earflap"
+    ]
+  },
+  "20": {
+    "group": "car",
+    "synonym": [
+      "gondola",
+      "railroad car",
+      "cable car",
+      "motorcar",
+      "railway car",
+      "elevator car",
+      "railcar",
+      "automobile",
+      "vehicle",
+      "machine",
+      "auto"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "motor vehicle",
+      "wheeled vehicle",
+      "compartment",
+      "automotive vehicle",
+      "vehicle"
+    ],
+    "meronym": [
+      "car door",
+      "car engine",
+      "fender",
+      "window",
+      "trunk",
+      "gun",
+      "wing",
+      "fin",
+      "bonnet",
+      "reverse",
+      "cowling",
+      "third",
+      "horn",
+      "high",
+      "cowl",
+      "first",
+      "roof",
+      "gas",
+      "hood",
+      "car seat",
+      "bumper",
+      "low",
+      "grille",
+      "tailfin",
+      "hooter",
+      "buffer",
+      "air bag"
+    ]
+  },
+  "21": {
+    "group": "cartridge",
+    "synonym": [
+      "magazine",
+      "ammunition",
+      "bullet",
+      "pickup"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "ammo",
+      "electro-acoustic transducer",
+      "module",
+      "weapon",
+      "ammunition",
+      "supply chamber"
+    ],
+    "meronym": [
+      "slug",
+      "bullet",
+      "stylus"
+    ]
+  },
+  "22": {
+    "group": "cassette",
+    "synonym": [
+      "tape"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "recording medium"
+    ],
+    "meronym": [
+      "cassette tape"
+    ]
+  },
+  "23": {
+    "group": "bag",
+    "synonym": [
+      "travelling bag",
+      "udder",
+      "purse",
+      "handbag",
+      "suitcase",
+      "base",
+      "traveling bag",
+      "container",
+      "pocketbook",
+      "bagful",
+      "old bag",
+      "dish",
+      "cup of tea",
+      "grip"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "mamma",
+      "baggage",
+      "activity",
+      "container",
+      "containerful",
+      "unpleasant woman",
+      "baseball equipment",
+      "disagreeable woman",
+      "luggage",
+      "indefinite quantity",
+      "mammary gland"
+    ],
+    "meronym": [
+      "clasp"
+    ]
+  },
+  "24": {
+    "group": "cereal",
+    "synonym": [
+      "breakfast cereal",
+      "food grain",
+      "grain product",
+      "grain",
+      "cereal grass"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "breakfast food",
+      "grass",
+      "foodstuff",
+      "food product",
+      "food",
+      "grain"
+    ],
+    "meronym": []
+  },
+  "25": {
+    "group": "piece",
+    "synonym": [
+      "art object",
+      "firearm",
+      "while",
+      "opus",
+      "composition",
+      "bit",
+      "musical composition",
+      "part",
+      "man",
+      "slice",
+      "patch",
+      "small-arm",
+      "piece of music",
+      "spell",
+      "objet d'art",
+      "gum"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "instance",
+      "time",
+      "share",
+      "helping",
+      "work of art",
+      "creation",
+      "percentage",
+      "music",
+      "game equipment",
+      "item",
+      "part",
+      "example",
+      "portion",
+      "serving",
+      "gun",
+      "distance",
+      "case",
+      "candy"
+    ],
+    "meronym": [
+      "lock",
+      "finale",
+      "coda",
+      "firing pin",
+      "sights"
+    ]
+  },
+  "26": {
+    "group": "chopstick",
+    "synonym": [
+      "chopsticks",
+      "pair of chopsticks"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "tableware",
+      "utensil"
+    ],
+    "meronym": []
+  },
+  "27": {
+    "group": "clam",
+    "synonym": [
+      "one dollar bill",
+      "oyster",
+      "dollar bill",
+      "dollar",
+      "buck",
+      "bivalve"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "bank bill",
+      "greenback",
+      "federal reserve note",
+      "marine animal",
+      "bill",
+      "banknote",
+      "lamellibranch",
+      "shellfish",
+      "banker's bill",
+      "pelecypod",
+      "note",
+      "bivalve",
+      "government note"
+    ],
+    "meronym": [
+      "clam",
+      "clam shell"
+    ]
+  },
+  "28": {
+    "group": "bean",
+    "synonym": [
+      "dome",
+      "bean",
+      "noggin",
+      "attic",
+      "noodle",
+      "bean plant",
+      "bonce",
+      "edible bean"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "legume",
+      "seed",
+      "coffee",
+      "leguminous plant",
+      "human head"
+    ],
+    "meronym": [
+      "bean",
+      "edible bean"
+    ]
+  },
+  "29": {
+    "group": "coin",
+    "synonym": [
+      "money",
+      "currency piece"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "specie",
+      "metal money",
+      "currency",
+      "coinage",
+      "mintage"
+    ],
+    "meronym": [
+      "reverse",
+      "tail",
+      "obverse",
+      "head",
+      "verso"
+    ]
+  },
+  "30": {
+    "group": "ball",
+    "synonym": [
+      "lump",
+      "orb",
+      "clod",
+      "testis",
+      "orchis",
+      "egg",
+      "clump",
+      "testicle",
+      "fluff",
+      "nut",
+      "chunk",
+      "ballock",
+      "lucille ball",
+      "glob",
+      "globe",
+      "bollock",
+      "musket ball",
+      "formal",
+      "cotton"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "fiber product",
+      "delivery",
+      "body structure",
+      "anatomical structure",
+      "dance",
+      "bodily structure",
+      "pitch",
+      "sphere",
+      "baseball",
+      "gonad",
+      "structure",
+      "agglomeration",
+      "sex gland",
+      "toy",
+      "textile",
+      "pellet",
+      "complex body part",
+      "game equipment",
+      "baseball game",
+      "male reproductive gland",
+      "plaything",
+      "shot"
+    ],
+    "meronym": [
+      "spermatic cord",
+      "testicular vein",
+      "ductus deferens",
+      "testicular artery",
+      "promenade",
+      "seminiferous tubule",
+      "internal spermatic artery",
+      "arteria testicularis",
+      "vas deferens",
+      "epididymis",
+      "rete testis",
+      "vena testicularis"
+    ]
+  },
+  "31": {
+    "group": "cow",
+    "synonym": [
+      "cattle",
+      "moo-cow",
+      "mooing animal"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "eutherian",
+      "placental",
+      "placental mammal",
+      "cows",
+      "animal",
+      "kine",
+      "unpleasant woman",
+      "disagreeable woman",
+      "cattle",
+      "eutherian mammal",
+      "mammal",
+      "oxen",
+      "bos taurus"
+    ],
+    "meronym": [
+      "poll",
+      "bag",
+      "udder"
+    ]
+  },
+  "32": {
+    "group": "crane",
+    "synonym": [
+      "stephen crane",
+      "tower crane",
+      "lifting machine",
+      "harold hart crane",
+      "grus",
+      "hart crane"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "lifting device",
+      "wader",
+      "construction equipment",
+      "wading bird",
+      "machine"
+    ],
+    "meronym": [
+      "crane cab",
+      "crane boom"
+    ]
+  },
+  "33": {
+    "group": "crayon",
+    "synonym": [
+      "wax crayon",
+      "coloring stick"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "writing instrument",
+      "writing implement"
+    ],
+    "meronym": []
+  },
+  "34": {
+    "group": "croissant",
+    "synonym": [
+      "pastry",
+      "baked good",
+      "crescent roll"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "roll",
+      "edible",
+      "bun"
+    ],
+    "meronym": []
+  },
+  "35": {
+    "group": "crow",
+    "synonym": [
+      "crowing",
+      "corvus",
+      "brag",
+      "line-shooting",
+      "crow",
+      "gasconade",
+      "vaporing",
+      "bragging"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "siouan",
+      "bird",
+      "corvine bird",
+      "siouan language",
+      "boasting",
+      "jactitation",
+      "boast",
+      "sioux",
+      "cry",
+      "self-praise"
+    ],
+    "meronym": []
+  },
+  "36": {
+    "group": "cup",
+    "synonym": [
+      "beverage holder",
+      "cupful",
+      "loving cup",
+      "drinking vessel"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "incurvature",
+      "incurvation",
+      "united states liquid unit",
+      "concavity",
+      "vessel",
+      "prize",
+      "dishware",
+      "containerful",
+      "hole",
+      "trophy",
+      "concave shape",
+      "container",
+      "punch",
+      "crockery",
+      "plant organ"
+    ],
+    "meronym": [
+      "cup rim",
+      "cup handle",
+      "gill"
+    ]
+  },
+  "37": {
+    "group": "cupcake",
+    "synonym": [
+      "dessert",
+      "sweet treat"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "confectionery",
+      "cake",
+      "food item"
+    ],
+    "meronym": [
+      "cupcake batter",
+      "cupcake frosting"
+    ]
+  },
+  "38": {
+    "group": "holder",
+    "synonym": [
+      "cupcake organizer",
+      "cupcake stand",
+      "bearer"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "owner",
+      "capitalist",
+      "possessor",
+      "container",
+      "holding device"
+    ],
+    "meronym": []
+  },
+  "39": {
+    "group": "fish",
+    "synonym": [
+      "aquatic animal",
+      "water creature",
+      "pisces",
+      "pisces the fishes"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "vertebrate",
+      "soul",
+      "solid food",
+      "aquatic vertebrate",
+      "mortal",
+      "person",
+      "animal",
+      "individual",
+      "someone",
+      "somebody"
+    ],
+    "meronym": [
+      "caudal fin",
+      "fish scale",
+      "lateral line",
+      "lateral line organ",
+      "fishbone",
+      "roe",
+      "milt",
+      "fin",
+      "tail fin"
+    ]
+  },
+  "40": {
+    "group": "gemstone",
+    "synonym": [
+      "stone",
+      "precious stone",
+      "jewel",
+      "gem"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "rock",
+      "crystal"
+    ],
+    "meronym": []
+  },
+  "41": {
+    "group": "piece",
+    "synonym": [
+      "chess piece",
+      "art object",
+      "firearm",
+      "while",
+      "opus",
+      "composition",
+      "bit",
+      "musical composition",
+      "part",
+      "man",
+      "slice",
+      "patch",
+      "checkers piece",
+      "small-arm",
+      "piece of music",
+      "spell",
+      "objet d'art"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "instance",
+      "time",
+      "share",
+      "helping",
+      "work of art",
+      "object",
+      "creation",
+      "percentage",
+      "music",
+      "game equipment",
+      "item",
+      "part",
+      "example",
+      "portion",
+      "serving",
+      "gun",
+      "distance",
+      "case"
+    ],
+    "meronym": [
+      "lock",
+      "finale",
+      "coda",
+      "firing pin",
+      "sights"
+    ]
+  },
+  "42": {
+    "group": "goat",
+    "synonym": [
+      "butt",
+      "caprine animal",
+      "capricorn",
+      "stooge",
+      "laughingstock",
+      "sheep",
+      "capricorn the goat"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "victim",
+      "soul",
+      "mortal",
+      "bovid",
+      "person",
+      "dupe",
+      "individual",
+      "someone",
+      "mammal",
+      "somebody"
+    ],
+    "meronym": [
+      "horn",
+      "beard"
+    ]
+  },
+  "43": {
+    "group": "snack",
+    "synonym": [
+      "snack",
+      "collation",
+      "bite"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "meal",
+      "repast",
+      "edible"
+    ],
+    "meronym": []
+  },
+  "44": {
+    "group": "goose",
+    "synonym": [
+      "twat",
+      "jackass",
+      "goofball",
+      "bird",
+      "fathead",
+      "zany",
+      "goof",
+      "cuckoo",
+      "bozo"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "tomfool",
+      "bird",
+      "saphead",
+      "anseriform bird",
+      "muggins",
+      "sap",
+      "fool",
+      "poultry"
+    ],
+    "meronym": [
+      "goose",
+      "goose down"
+    ]
+  },
+  "45": {
+    "group": "cream",
+    "synonym": [
+      "emollient",
+      "ointment",
+      "sweet treat",
+      "frozen dessert",
+      "pick"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "dessert",
+      "elite group",
+      "toilet articles",
+      "dairy product",
+      "toiletry",
+      "elite"
+    ],
+    "meronym": []
+  },
+  "46": {
+    "group": "cone",
+    "synonym": [
+      "conoid",
+      "strobile",
+      "cone shape",
+      "cone cell",
+      "strobilus",
+      "ice cream",
+      "retinal cone",
+      "cone"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "artifact",
+      "artefact",
+      "confection",
+      "round shape",
+      "reproductive structure",
+      "ice cream",
+      "visual cell"
+    ],
+    "meronym": [
+      "iodopsin",
+      "tip",
+      "peak",
+      "point",
+      "cone"
+    ]
+  },
+  "47": {
+    "group": "noodle",
+    "synonym": [
+      "dome",
+      "bean",
+      "noggin",
+      "attic",
+      "noodle",
+      "instant food",
+      "bonce"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "pasta",
+      "food",
+      "alimentary paste",
+      "human head",
+      "noodle"
+    ],
+    "meronym": []
+  },
+  "48": {
+    "group": "stone",
+    "synonym": [
+      "oliver stone",
+      "edward durell stone",
+      "lucy stone",
+      "harlan stone",
+      "nephrite",
+      "gemstone",
+      "harlan f stone",
+      "gem",
+      "harlan fiske stone",
+      "i f stone",
+      "harlan fisk stone",
+      "jadeite",
+      "rock",
+      "isidor feinstein stone",
+      "endocarp",
+      "pit"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "coldness",
+      "iciness",
+      "coolness",
+      "frigidity",
+      "chilliness",
+      "pericarp",
+      "avoirdupois unit",
+      "natural object",
+      "frigidness",
+      "crystal",
+      "seed vessel",
+      "material",
+      "rock",
+      "building material",
+      "stuff"
+    ],
+    "meronym": [
+      "pound",
+      "lb",
+      "mineral"
+    ]
+  },
+  "49": {
+    "group": "jeans",
+    "synonym": [
+      "pants",
+      "denim",
+      "jean",
+      "blue jean",
+      "jeanswear",
+      "dungaree"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "trouser",
+      "cloth",
+      "fabric",
+      "textile",
+      "material",
+      "pant",
+      "workwear",
+      "garment",
+      "apparel"
+    ],
+    "meronym": []
+  },
+  "50": {
+    "group": "bean",
+    "synonym": [
+      "dome",
+      "noggin",
+      "phaseolus vulgaris",
+      "kidney-shaped bean",
+      "attic",
+      "noodle",
+      "bean plant",
+      "bonce",
+      "edible bean"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "legume",
+      "vegetable",
+      "seed",
+      "leguminous plant",
+      "human head"
+    ],
+    "meronym": [
+      "bean",
+      "edible bean"
+    ]
+  },
+  "51": {
+    "group": "towel",
+    "synonym": [
+      "cleaning cloth",
+      "dish towel"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "fabric",
+      "piece of material",
+      "cloth",
+      "piece of cloth"
+    ],
+    "meronym": []
+  },
+  "52": {
+    "group": "lighter",
+    "synonym": [
+      "flame-thrower",
+      "cigarette lighter",
+      "light",
+      "barge",
+      "ignitor",
+      "hoy",
+      "igniter",
+      "flatboat"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "tool",
+      "fuel",
+      "boat",
+      "implement"
+    ],
+    "meronym": []
+  },
+  "53": {
+    "group": "lipstick",
+    "synonym": [
+      "lip color",
+      "lip rouge",
+      "makeup"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "war paint",
+      "beauty product",
+      "makeup"
+    ],
+    "meronym": []
+  },
+  "54": {
+    "group": "piece",
+    "synonym": [
+      "m&m's",
+      "art object",
+      "firearm",
+      "while",
+      "opus",
+      "composition",
+      "bit",
+      "musical composition",
+      "part",
+      "man",
+      "slice",
+      "patch",
+      "small-arm",
+      "piece of music",
+      "spell",
+      "objet d'art"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "instance",
+      "time",
+      "share",
+      "helping",
+      "work of art",
+      "creation",
+      "percentage",
+      "music",
+      "game equipment",
+      "item",
+      "confectionery",
+      "part",
+      "example",
+      "portion",
+      "serving",
+      "gun",
+      "distance",
+      "case"
+    ],
+    "meronym": [
+      "lock",
+      "finale",
+      "coda",
+      "firing pin",
+      "sights"
+    ]
+  },
+  "55": {
+    "group": "macaron",
+    "synonym": [
+      "macaroon"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "cookie"
+    ],
+    "meronym": []
+  },
+  "56": {
+    "group": "match",
+    "synonym": [
+      "catch",
+      "compeer",
+      "flame source",
+      "friction match",
+      "equal",
+      "lucifer",
+      "couple",
+      "mates",
+      "fire starter",
+      "mate",
+      "peer"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "family unit",
+      "competition",
+      "igniter",
+      "someone",
+      "grownup",
+      "mortal",
+      "person",
+      "ignitor",
+      "lighter",
+      "tool",
+      "duplication",
+      "somebody",
+      "counterpart",
+      "individual",
+      "family",
+      "vis-a-vis",
+      "score",
+      "opposite number",
+      "light",
+      "soul",
+      "contest",
+      "adult",
+      "duplicate"
+    ],
+    "meronym": [
+      "match stem",
+      "matchstick",
+      "match head"
+    ]
+  },
+  "57": {
+    "group": "skewer",
+    "synonym": [
+      "shish kebab",
+      "kebab stick"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "pin",
+      "food"
+    ],
+    "meronym": [
+      "meat"
+    ]
+  },
+  "58": {
+    "group": "blind",
+    "synonym": [
+      "screen",
+      "small blind",
+      "subterfuge"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "deception",
+      "protection",
+      "misrepresentation",
+      "cover",
+      "deceit",
+      "concealment",
+      "protective covering",
+      "screen",
+      "window covering",
+      "protective cover",
+      "covert",
+      "people"
+    ],
+    "meronym": [
+      "blind person"
+    ]
+  },
+  "59": {
+    "group": "tile",
+    "synonym": [
+      "tiled mosaic",
+      "roofing tile",
+      "tile"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "tile",
+      "roofing material",
+      "man",
+      "slab",
+      "piece",
+      "building material"
+    ],
+    "meronym": [
+      "clay"
+    ]
+  },
+  "60": {
+    "group": "bread",
+    "synonym": [
+      "clams",
+      "pelf",
+      "kale",
+      "sugar",
+      "moolah",
+      "lolly",
+      "scratch",
+      "flatbread",
+      "dough",
+      "wampum",
+      "dinero",
+      "breadstuff",
+      "simoleons",
+      "indian bread",
+      "loot",
+      "shekels",
+      "staff of life",
+      "cabbage",
+      "boodle",
+      "lucre",
+      "lettuce",
+      "gelt"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "baked good",
+      "starches",
+      "baked goods",
+      "edible",
+      "money"
+    ],
+    "meronym": [
+      "flour"
+    ]
+  },
+  "61": {
+    "group": "nail",
+    "synonym": [
+      "nail"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "linear measure",
+      "tool",
+      "fastener",
+      "linear unit",
+      "fixing",
+      "horny structure",
+      "holdfast",
+      "unguis",
+      "fastening"
+    ],
+    "meronym": [
+      "nailhead",
+      "clinch",
+      "stem",
+      "lunule",
+      "matrix",
+      "head",
+      "lunula",
+      "half-moon",
+      "shank"
+    ]
+  },
+  "62": {
+    "group": "nut",
+    "synonym": [
+      "testicle",
+      "crackpot",
+      "seed kernel",
+      "freak",
+      "junky",
+      "bollock",
+      "addict",
+      "orchis",
+      "nut case",
+      "ball",
+      "fruitcake",
+      "ballock",
+      "en",
+      "crank",
+      "egg",
+      "junkie",
+      "screwball",
+      "testis"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "linear measure",
+      "eccentric",
+      "block",
+      "flake",
+      "sex gland",
+      "geek",
+      "linear unit",
+      "eccentric person",
+      "seed",
+      "partizan",
+      "oddball",
+      "partisan",
+      "enthusiast",
+      "male reproductive gland",
+      "gonad"
+    ],
+    "meronym": [
+      "spermatic cord",
+      "testicular vein",
+      "ductus deferens",
+      "testicular artery",
+      "seminiferous tubule",
+      "internal spermatic artery",
+      "arteria testicularis",
+      "vas deferens",
+      "epididymis",
+      "rete testis",
+      "vena testicularis"
+    ]
+  },
+  "63": {
+    "group": "ring",
+    "synonym": [
+      "pack",
+      "hoop",
+      "band",
+      "annulus",
+      "halo",
+      "gang",
+      "ringing",
+      "onion fritter",
+      "doughnut",
+      "tintinnabulation",
+      "mob",
+      "closed chain",
+      "anchor ring"
+    ],
+    "antonym": [
+      "open chain"
+    ],
+    "hypernym": [
+      "chain",
+      "band",
+      "sound",
+      "platform",
+      "onion",
+      "slip",
+      "jewelry",
+      "jewellery",
+      "association",
+      "strip",
+      "toroid",
+      "chemical chain"
+    ],
+    "meronym": [
+      "mobster",
+      "canvas",
+      "canvass",
+      "gangster"
+    ]
+  },
+  "64": {
+    "group": "orange",
+    "synonym": [
+      "orange color",
+      "orange hue",
+      "orange tree",
+      "orangeness",
+      "orange river"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "citrous fruit",
+      "citrus",
+      "spectral colour",
+      "citrus tree",
+      "pigment",
+      "chromatic color",
+      "spectral color",
+      "citrus fruit",
+      "hue",
+      "chromatic colour"
+    ],
+    "meronym": [
+      "orangewood",
+      "orange",
+      "orange peel",
+      "orange rind"
+    ]
+  },
+  "65": {
+    "group": "pearl",
+    "synonym": [
+      "ivory",
+      "off-white",
+      "bone",
+      "nacreous gem",
+      "bead",
+      "drop"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "jewel",
+      "precious stone",
+      "sphere",
+      "gem",
+      "gemstone",
+      "white",
+      "whiteness"
+    ],
+    "meronym": []
+  },
+  "66": {
+    "group": "pen",
+    "synonym": [
+      "penitentiary",
+      "nib",
+      "writing instrument",
+      "playpen"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "writing tool",
+      "stationery",
+      "correctional institution",
+      "writing implement",
+      "enclosure",
+      "swan"
+    ],
+    "meronym": [
+      "pen barrel",
+      "pen nib",
+      "nib",
+      "pen clip"
+    ]
+  },
+  "67": {
+    "group": "pencil",
+    "synonym": [
+      "writing tool",
+      "stationery"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "writing implement",
+      "black lead",
+      "cosmetic",
+      "drawing tool",
+      "plumbago",
+      "writing instrument",
+      "figure",
+      "graphite"
+    ],
+    "meronym": [
+      "rubber",
+      "tip",
+      "rubber eraser",
+      "pencil lead",
+      "point",
+      "peak",
+      "pencil casing",
+      "pencil eraser"
+    ]
+  },
+  "68": {
+    "group": "penguin",
+    "synonym": [
+      "penguin"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "sphenisciform seabird",
+      "bird"
+    ],
+    "meronym": []
+  },
+  "69": {
+    "group": "pepper",
+    "synonym": [
+      "capsicum",
+      "white pepper",
+      "piper nigrum",
+      "peppercorn",
+      "common pepper",
+      "capsicum pepper plant",
+      "black pepper",
+      "madagascar pepper"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "seasoner",
+      "flavouring",
+      "flavoring",
+      "true pepper",
+      "bush",
+      "spice",
+      "flavourer",
+      "pepper vine",
+      "flavorer",
+      "shrub",
+      "seasoning",
+      "solanaceous vegetable"
+    ],
+    "meronym": [
+      "piperine",
+      "pepper",
+      "peppercorn",
+      "capsaicin",
+      "piperin"
+    ]
+  },
+  "70": {
+    "group": "person",
+    "synonym": [
+      "soul",
+      "mortal",
+      "individual",
+      "someone",
+      "human",
+      "somebody"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "chassis",
+      "frame",
+      "soma",
+      "cause",
+      "bod",
+      "grammatical category",
+      "anatomy",
+      "organism",
+      "causal agency",
+      "being",
+      "shape",
+      "physique",
+      "material body",
+      "flesh",
+      "human body",
+      "figure",
+      "human",
+      "physical body",
+      "causal agent",
+      "build",
+      "form",
+      "syntactic category"
+    ],
+    "meronym": [
+      "soma",
+      "build",
+      "personality",
+      "form",
+      "shape",
+      "body parts",
+      "physique",
+      "material body",
+      "bod",
+      "flesh",
+      "human body",
+      "anatomy",
+      "figure",
+      "chassis",
+      "frame",
+      "physical body"
+    ]
+  },
+  "71": {
+    "group": "pigeon",
+    "synonym": [
+      "pigeon"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "columbiform bird",
+      "bird"
+    ],
+    "meronym": []
+  },
+  "72": {
+    "group": "plate",
+    "synonym": [
+      "tray",
+      "collection plate",
+      "dental plate",
+      "crustal plate",
+      "home",
+      "photographic plate",
+      "plateful",
+      "home plate",
+      "dish",
+      "scale",
+      "shell",
+      "denture",
+      "home base"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "main course",
+      "anode",
+      "base",
+      "containerful",
+      "receptacle",
+      "body structure",
+      "entree",
+      "dental appliance",
+      "bodily structure",
+      "anatomical structure",
+      "tableware",
+      "cut of beef",
+      "structure",
+      "shield",
+      "earth's crust",
+      "flat solid",
+      "illustration",
+      "dishware",
+      "sheet",
+      "flatware",
+      "structural member",
+      "complex body part",
+      "crust",
+      "bag"
+    ],
+    "meronym": []
+  },
+  "73": {
+    "group": "tile",
+    "synonym": [
+      "decorative tile",
+      "roofing tile",
+      "patterned tile"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "roofing material",
+      "construction material",
+      "man",
+      "slab",
+      "piece",
+      "building material"
+    ],
+    "meronym": [
+      "clay"
+    ]
+  },
+  "74": {
+    "group": "potato",
+    "synonym": [
+      "tuber",
+      "spud",
+      "tater",
+      "white potato vine",
+      "solanum tuberosum",
+      "irish potato",
+      "murphy",
+      "white potato",
+      "root vegetable"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "vine",
+      "food",
+      "vegetable",
+      "starches",
+      "solanaceous vegetable",
+      "root vegetable"
+    ],
+    "meronym": [
+      "jacket",
+      "spud",
+      "tater",
+      "potato",
+      "irish potato",
+      "murphy",
+      "white potato"
+    ]
+  },
+  "75": {
+    "group": "bag",
+    "synonym": [
+      "travelling bag",
+      "udder",
+      "purse",
+      "handbag",
+      "suitcase",
+      "base",
+      "traveling bag",
+      "container",
+      "pocketbook",
+      "bagful",
+      "old bag",
+      "dish",
+      "cup of tea",
+      "grip"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "mamma",
+      "baggage",
+      "activity",
+      "container",
+      "containerful",
+      "unpleasant woman",
+      "baseball equipment",
+      "disagreeable woman",
+      "luggage",
+      "indefinite quantity",
+      "mammary gland"
+    ],
+    "meronym": [
+      "fabric",
+      "clasp"
+    ]
+  },
+  "76": {
+    "group": "tile",
+    "synonym": [
+      "shingle",
+      "roofing tile"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "roofing material",
+      "man",
+      "slab",
+      "piece",
+      "building material"
+    ],
+    "meronym": [
+      "clay"
+    ]
+  },
+  "77": {
+    "group": "screw",
+    "synonym": [
+      "fuck",
+      "shag",
+      "turnkey",
+      "nooky",
+      "nail",
+      "piece of ass",
+      "nookie",
+      "prison guard",
+      "screwing",
+      "gaoler",
+      "roll in the hay",
+      "piece of tail",
+      "jailer",
+      "ass",
+      "jailor",
+      "fucking",
+      "shtup",
+      "bolt",
+      "screw propeller"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "copulation",
+      "propellor",
+      "keeper",
+      "intercourse",
+      "sexual congress",
+      "peace officer",
+      "sexual intercourse",
+      "sex act",
+      "coition",
+      "fastener",
+      "fixing",
+      "law officer",
+      "holdfast",
+      "coitus",
+      "fastening",
+      "carnal knowledge",
+      "congress",
+      "lawman",
+      "inclined plane",
+      "propeller",
+      "relation",
+      "sexual relation"
+    ],
+    "meronym": [
+      "head",
+      "thread",
+      "screw thread"
+    ]
+  },
+  "78": {
+    "group": "shoe",
+    "synonym": [
+      "brake shoe",
+      "foot covering",
+      "footwear",
+      "skid",
+      "horseshoe"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "constraint",
+      "plate",
+      "footwear",
+      "restraint",
+      "footgear",
+      "scale",
+      "shell",
+      "case",
+      "garment",
+      "clothing"
+    ],
+    "meronym": [
+      "shoe sole",
+      "throat",
+      "toe box",
+      "spike",
+      "heel",
+      "collar",
+      "brake lining",
+      "lacing",
+      "heel counter",
+      "upper",
+      "counter",
+      "saddle",
+      "lace",
+      "insole",
+      "instep",
+      "toecap",
+      "shoelace",
+      "shoe collar",
+      "outsole",
+      "innersole",
+      "tongue",
+      "shoe upper",
+      "shoestring"
+    ]
+  },
+  "79": {
+    "group": "spoon",
+    "synonym": [
+      "spoonful",
+      "cutlery",
+      "ladle"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "cutlery",
+      "utensil",
+      "containerful",
+      "wood",
+      "tool",
+      "eating utensil"
+    ],
+    "meronym": [
+      "spoon handle",
+      "spoon bowl"
+    ]
+  },
+  "80": {
+    "group": "roll",
+    "synonym": [
+      "axial motion",
+      "roller",
+      "spring roll",
+      "whorl",
+      "gyre",
+      "bankroll",
+      "pealing",
+      "peal",
+      "drum roll",
+      "rolling",
+      "curlicue",
+      "paradiddle",
+      "axial rotation",
+      "roster",
+      "coil",
+      "bowl",
+      "cast",
+      "rolling wave",
+      "curl",
+      "scroll",
+      "ringlet",
+      "bun"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "bread",
+      "finances",
+      "gait",
+      "propulsion",
+      "gyration",
+      "cylinder",
+      "list",
+      "actuation",
+      "wave",
+      "snack",
+      "holograph",
+      "breadstuff",
+      "manuscript",
+      "round shape",
+      "funds",
+      "staff of life",
+      "moving ridge",
+      "rotation",
+      "sound",
+      "flight maneuver",
+      "throw",
+      "cash in hand",
+      "film",
+      "listing",
+      "revolution"
+    ],
+    "meronym": []
+  },
+  "81": {
+    "group": "stair",
+    "synonym": [
+      "steps",
+      "step"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "ladder",
+      "support"
+    ],
+    "meronym": [
+      "stair tread",
+      "tread",
+      "stair riser",
+      "riser"
+    ]
+  },
+  "82": {
+    "group": "pin",
+    "synonym": [
+      "tholepin",
+      "pivot",
+      "pin tool",
+      "stick",
+      "personal identification number",
+      "flag",
+      "fall",
+      "rowlock",
+      "thole",
+      "oarlock",
+      "pin tumbler",
+      "peg",
+      "bowling pin",
+      "pin number"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "holder",
+      "jewellery",
+      "golf equipment",
+      "leg",
+      "marker",
+      "tool",
+      "bowling equipment",
+      "fastener",
+      "axis",
+      "mark",
+      "fixing",
+      "jewelry",
+      "identification number",
+      "triumph",
+      "holdfast",
+      "fastening",
+      "number",
+      "victory",
+      "tumbler",
+      "axis of rotation",
+      "marking"
+    ],
+    "meronym": [
+      "pinhead",
+      "stem",
+      "head",
+      "shank",
+      "point"
+    ]
+  },
+  "83": {
+    "group": "straw",
+    "synonym": [
+      "hay straw",
+      "stalk",
+      "stubble",
+      "drinking straw",
+      "husk",
+      "chaff",
+      "wheat",
+      "straw material",
+      "pale yellow",
+      "shuck"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "plant material",
+      "plant fiber",
+      "tube",
+      "yellow",
+      "plant part",
+      "plant fibre",
+      "plant substance",
+      "biomass",
+      "yellowness",
+      "tubing"
+    ],
+    "meronym": []
+  },
+  "84": {
+    "group": "shelf",
+    "synonym": [
+      "ledge",
+      "store rack"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "ridge",
+      "support",
+      "furniture"
+    ],
+    "meronym": [
+      "shelf unit"
+    ]
+  },
+  "85": {
+    "group": "swan",
+    "synonym": [
+      "waterfowl"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "bird",
+      "aquatic bird"
+    ],
+    "meronym": [
+      "swan's down"
+    ]
+  },
+  "86": {
+    "group": "tomato",
+    "synonym": [
+      "love apple",
+      "red fruit",
+      "vegetable",
+      "tomato plant",
+      "lycopersicon esculentum"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "vegetable",
+      "herb",
+      "fruit",
+      "herbaceous plant",
+      "solanaceous vegetable"
+    ],
+    "meronym": [
+      "tomato"
+    ]
+  },
+  "87": {
+    "group": "watermelon",
+    "synonym": [
+      "watermelon vine",
+      "citrullus vulgaris",
+      "melon"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "melon vine",
+      "edible plant product",
+      "melon"
+    ],
+    "meronym": [
+      "seed",
+      "watermelon"
+    ]
+  },
+  "88": {
+    "group": "window",
+    "synonym": [
+      "windowpane",
+      "glass door",
+      "pane"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "pane of glass",
+      "window glass",
+      "framework",
+      "time period",
+      "gap",
+      "display",
+      "panel",
+      "video display",
+      "opening",
+      "period of time",
+      "period",
+      "pane"
+    ],
+    "meronym": [
+      "windowpane",
+      "window lock",
+      "window glass",
+      "pane of glass",
+      "mullion",
+      "window sash",
+      "sash fastener",
+      "window frame",
+      "window",
+      "window pane",
+      "casing",
+      "sash lock",
+      "case",
+      "sash",
+      "pane"
+    ]
+  },
+  "89": {
+    "group": "zebra",
+    "synonym": [
+      "striped horse"
+    ],
+    "antonym": [],
+    "hypernym": [
+      "equine",
+      "horse",
+      "equid"
+    ],
+    "meronym": []
+  }
+}
