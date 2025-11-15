@@ -52,8 +52,8 @@ def get_args_parser():
     parser.add_argument("--options", nargs="+", action=DictAction,
                         help="Override specific config settings (key=val)")
     
-    parser.add_argument('--use_inpainting', action='store_true',
-                        help="Enable the feature inpainting module for occlusion handling.")
+    parser.add_argument('--use_frm', action='store_true',
+                        help="Enable the frm.")
 
     return parser
 
@@ -325,7 +325,7 @@ def main(args):
         occ_mask_with_batch = occ_mask.unsqueeze(0).unsqueeze(0)
 
         with torch.no_grad():
-            model_input_mask = occ_mask_with_batch.float() if args.use_inpainting else None
+            model_input_mask = occ_mask_with_batch.float() if args.use_frm else None
             out = model(
                 input_image.unsqueeze(0),
                 [input_exemplars],

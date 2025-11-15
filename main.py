@@ -103,11 +103,11 @@ def get_args_parser():
                         help="Train with mixed precision")
     
     
-    parser.add_argument('--use_inpainting', action='store_true',
-                        help="Enable the feature inpainting module for occlusion handling.")
+    parser.add_argument('--use_frm', action='store_true',
+                        help="Enable the frm.")
     
     parser.add_argument('--lambda_ts', type=float, default=0.1,
-                    help='Weight for teacher-student FIM reconstruction loss')
+                    help='Weight for teacher-student FRM reconstruction loss')
     parser.add_argument('--ema_momentum', type=float, default=0.996,
                     help='EMA momentum for teacher model update')
     

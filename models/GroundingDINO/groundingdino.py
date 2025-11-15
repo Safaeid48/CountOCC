@@ -37,7 +37,7 @@ from .utils import MLP, ContrastiveEmbed, sigmoid_focal_loss
 from .matcher import build_matcher
 import numpy as np
 
-# IMPORT THE NEWLY ADDED DECODER FOR INPAINTING
+
 from .fim_decoder import FIMDecoder, FIMDecoderLayer
 
 
@@ -67,8 +67,8 @@ class GroundingDINO(nn.Module):
         text_encoder_type="bert-base-uncased",
         sub_sentence_present=True,
         max_text_len=256,
-        # FOR FIM INPAINTING
-        use_inpainting=True,
+        # FOR FRM
+        use_frm=True,
         inpainting_decoder_layers=2,
     ):
         """Initializes the model.
@@ -217,9 +217,9 @@ class GroundingDINO(nn.Module):
 
         
 
-        self.use_inpainting = use_inpainting
+        self.use_frm = use_frm
 
-        if self.use_inpainting:
+        if self.use_frm:
             
             self.backbone_channels = backbone.num_channels
 
@@ -759,7 +759,7 @@ class GroundingDINO(nn.Module):
         
 
         # Multi-level feature reconstruction
-        if self.use_inpainting and occlusion_mask is not None:
+        if self.use_frm and occlusion_mask is not None:
             
             text_mem_raw = text_dict["encoded_text"]        # [B, L, 768]
             text_keep = text_dict["text_token_mask"]        # [B, L] 
@@ -782,7 +782,7 @@ class GroundingDINO(nn.Module):
 
                 
 
-        if self.use_inpainting and occlusion_mask is not None and self.training:
+        if self.use_frm and occlusion_mask is not None and self.training:
             for lvl in range(L):
                 recon_feats_pyr[lvl] = features[lvl].decompose()[
                     0]  # [B, C_l, h, w]
@@ -889,7 +889,7 @@ class GroundingDINO(nn.Module):
 
 
         
-        if self.use_inpainting and occlusion_mask is not None and self.training:
+        if self.use_frm and occlusion_mask is not None and self.training:
             out['recon_feats_pyr'] = recon_feats_pyr
             out['occ_masks_pyr'] = occ_masks_pyr
 
@@ -1313,8 +1313,8 @@ def build_groundingdino(args):
         text_encoder_type=args.text_encoder_type,
         sub_sentence_present=sub_sentence_present,
         max_text_len=args.max_text_len,
-        # NEW ARGS FOR INPAINTING - use getattr for backward compatibility
-        use_inpainting=getattr(args, 'use_inpainting', True),
+        #args for frm
+        use_frm=getattr(args, 'use_frm', True),
         inpainting_decoder_layers=getattr(
             args, 'inpainting_decoder_layers', 2),
     )

@@ -116,7 +116,7 @@ text_threshold = 0
 use_coco_eval = False
 
 #new arguements
-use_inpainting = False
+use_frm = False
 inpainting_loss_weight = 0.2
 masking_strategy = 'random_patch' # or 'object_aware'
 mask_patch_size = 64

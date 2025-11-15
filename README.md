@@ -96,11 +96,11 @@ python -u main_inference.py --output_dir ./countgd_test -c config/cfg_fsc147_tes
 ## 5. CountOCC Inference - CARPK-OCC
 For the test set:
 ```
-python test_carpk.py --pretrain_model_path ./checkpoints/checkpoint_best.pth --images_path ./data/CARPK-OCC/test --annotations_json ./data/CARPK-OCC/carpk_occ.json --use_exemplars --confidence_thresh 0.40 --use_inpainting
+python test_carpk.py --pretrain_model_path ./checkpoints/checkpoint_best.pth --images_path ./data/CARPK-OCC/test --annotations_json ./data/CARPK-OCC/carpk_occ.json --use_exemplars --confidence_thresh 0.40 --use_frm
 
 ```
 ## 6. CountOCC Inference - Capture-Real
 For the Capture-Real set:
 ```
-python test_capture.py --pretrain_model_path ./checkpoints/checkpoint_best.pth --images_path ./data/Capture/real_dataset --annotations_json ./data/Capture/real_dataset_updated.json --use_exemplars --confidence_thresh 0.40 --use_inpainting
+python test_capture.py --pretrain_model_path ./checkpoints/checkpoint_best.pth --images_path ./data/Capture/real_dataset --annotations_json ./data/Capture/real_dataset_updated.json --use_exemplars --confidence_thresh 0.40 --use_frm
 ```

@@ -1,10 +1,10 @@
 nohup python main.py \
-    --output_dir ./gdino_train_inpainting_fimeq \
+    --output_dir ./countocc_output \
     -c config/cfg_fsc147_vit_b.py \
     --datasets config/datasets_fsc147.json \
     --pretrain_model_path checkpoints/groundingdino_swinb_cogcoor.pth \
     --options text_encoder_type=checkpoints/bert-base-uncased \
-    --use_inpainting \
+    --use_frm \
     --lambda_ts 0.2 \
     --lambda_selfeq_sim 1.0 \
     --lambda_selfeq_cst 1.0 \
@@ -15,4 +15,4 @@ nohup python main.py \
     --selfeq_temperature 1.5 \
     --alpha 0.5 \
     --use_viseq \
-    >> ./training_fimeq.log 2>&1 &
+    >> ./training_countocc.log 2>&1 &

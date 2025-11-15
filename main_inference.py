@@ -110,9 +110,9 @@ def get_args_parser():
     )
 
     parser.add_argument(
-        "--use_inpainting",
+        "--use_frm",
         action="store_true",
-        help="Enable the feature inpainting module for occlusion handling during evaluation.",
+        help="Enable the frm.",
     )
 
     # distributed training parameters

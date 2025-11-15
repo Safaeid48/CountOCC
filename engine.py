@@ -323,7 +323,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
     metric_logger.add_meter('lr', utils.SmoothedValue(
         window_size=1, fmt='{value:.6f}'))
 
-    if getattr(args, 'use_inpainting', False):
+    if getattr(args, 'use_frm', False):
         metric_logger.add_meter('loss_recon', utils.SmoothedValue(
             window_size=1, fmt='{value:.4f}'))
 
@@ -423,7 +423,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
 
         # occlusion
         occlusion_masks = None
-        if getattr(args, 'use_inpainting', False) and 'occlusion_mask' in targets[0]:
+        if getattr(args, 'use_frm', False) and 'occlusion_mask' in targets[0]:
            
             occlusion_masks_list = [t['occlusion_mask'] for t in targets]
             occlusion_masks_nt = nested_tensor_from_tensor_list(
@@ -492,7 +492,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
 
             adaptive_weights = get_adaptive_weights(epoch, args)
             
-            if getattr(args, 'use_inpainting', False):
+            if getattr(args, 'use_frm', False):
                 if 'recon_feats_pyr' in outputs and 'occ_masks_pyr' in outputs:
                     student_feats = outputs['recon_feats_pyr']
                     occ_masks = outputs['occ_masks_pyr']
