@@ -2,13 +2,13 @@
 
 
 
-## 1. Dataset Preparation
+## 1. Dataset
+
+Download the following datasets: 
 
 - **FSC-147-OCC** (occlusion-augmented FSC-147)
 - **CARPK-OCC** (occlusion-augmented CARPK)
 - **CAPTURE-Real**
-
-Please obtain these datasets following the original dataset authors’ instructions and licenses.
 
 ```
 <repo-root>/
@@ -30,15 +30,10 @@ Please obtain these datasets following the original dataset authors’ instructi
 
 The code has been tested with the following setup:
 
-OS: Ubuntu (recent LTS versions)
-
-Compiler: GCC 11.3 and 11.4
-
-Python: 3.9.19
-
-GPU: CUDA-capable GPU (recommended)
-
-Environment manager: Anaconda or Miniconda
+- OS: Ubuntu 24.04.3 LTS
+- Compiler: GCC 11.3 and 11.4
+- Python: 3.9.19
+- GPU: RTX 5090
 
 
 ## 3. Installation
@@ -64,7 +59,7 @@ pip install git+https://github.com/facebookresearch/segment-anything.git
 cd ../../../
 ```
 ## 3.3 Download Pre-Trained Weights
-Make the checkpoints directory inside the CountGD repository.
+Make the checkpoints directory inside the CountOCC repository.
 ```
 mkdir checkpoints
 ```
@@ -82,16 +77,16 @@ wget -P checkpoints https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b
 ```
 
 ## 4. CountOCC Inference - FSC-147-OCC
-The model weights used in the paper can be downloaded from the link. To reproduce the results in the paper, run the following commands after activating the Anaconda environment.
+Download the pretrained weights. To reproduce the results in the paper, run the following commands after activating the Anaconda environment.
 
 For the validation set:
 ```
-python -u main_inference.py --output_dir ./countgd_val -c config/cfg_fsc147_val.py --eval --datasets config/datasets_fsc147_val.json --pretrain_model_path checkpoints/checkpoint_fsc147_best.pth --options text_encoder_type=checkpoints/bert-base-uncased --crop --sam_tt_norm --remove_bad_exemplar
+python -u main_inference.py --output_dir ./countgd_val -c config/cfg_fsc147_val.py --eval --datasets config/datasets_fsc147_val.json --pretrain_model_path checkpoints/checkpoint_best.pth --options text_encoder_type=checkpoints/bert-base-uncased --crop --sam_tt_norm --remove_bad_exemplar --use_frm
 ```
 
 For the test set:
 ```
-python -u main_inference.py --output_dir ./countgd_test -c config/cfg_fsc147_test.py --eval --datasets config/datasets_fsc147_test.json --pretrain_model_path checkpoints/checkpoint_fsc147_best.pth --options text_encoder_type=checkpoints/bert-base-uncased --crop --sam_tt_norm --remove_bad_exemplar
+python -u main_inference.py --output_dir ./countgd_test -c config/cfg_fsc147_test.py --eval --datasets config/datasets_fsc147_test.json --pretrain_model_path checkpoints/checkpoint_best.pth --options text_encoder_type=checkpoints/bert-base-uncased --crop --sam_tt_norm --remove_bad_exemplar --use_frm
 ```
 ## 5. CountOCC Inference - CARPK-OCC
 For the test set:
