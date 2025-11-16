@@ -405,15 +405,15 @@ def main(args):
     print(f"Final Results for {os.path.basename(args.images_path.rstrip('/'))}:")
     print(f"{len(abs_errs_total)} images tested.")
     print("-" * 30)
-    print(f"Total Counts:")
+    # print(f"Total Counts:")
     print(f"  MAE:  {mae_total:.2f}")
     print(f"  RMSE: {rmse_total:.2f}")
-    print(f"Visible Counts:")
-    print(f"  MAE:  {mae_visible:.2f}")
-    print(f"  RMSE: {rmse_visible:.2f}")
-    print(f"Occluded Counts:")
-    print(f"  MAE:  {mae_occluded:.2f}")
-    print(f"  RMSE: {rmse_occluded:.2f}")
+    # print(f"Visible Counts:")
+    # print(f"  MAE:  {mae_visible:.2f}")
+    # print(f"  RMSE: {rmse_visible:.2f}")
+    # print(f"Occluded Counts:")
+    # print(f"  MAE:  {mae_occluded:.2f}")
+    # print(f"  RMSE: {rmse_occluded:.2f}")
 
 
 if __name__ == "__main__":
