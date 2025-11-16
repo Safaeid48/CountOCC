@@ -6,8 +6,8 @@
 
 Download the following datasets: 
 
-- **FSC-147-OCC** (occlusion-augmented FSC-147)
-- **CARPK-OCC** (occlusion-augmented CARPK)
+- **FSC-147-OCC** (occlusion-augmented FSC-147 dataset)
+- **CARPK-OCC** (occlusion-augmented CARPK dataset)
 - **CAPTURE-Real**
 
 ```
@@ -19,7 +19,7 @@ Download the following datasets:
         fsc147_val_occ.json
         fsc147_test_occ.json
     CARPK_OCC/
-      images/
+      test/
       carpk_occ.json
     Capture/
       real_dataset/
