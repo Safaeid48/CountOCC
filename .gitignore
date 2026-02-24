@@ -46,3 +46,11 @@ yarn-error.log*
 *.swp
 
 *.pyc
+
+countocc_test/
+countocc_val/
+data/CAPTURE_OCC_best/
+data/CARPK-OCC/
+data/CARPK_OCC_best/
+data/Capture/
+data/FSC147_OCC/
