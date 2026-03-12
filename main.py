@@ -83,6 +83,8 @@ def get_args_parser():
     parser.add_argument('--finetune_ignore', type=str, nargs='+')
     parser.add_argument('--start_epoch', default=0, type=int, metavar='N',
                         help='start epoch')
+    parser.add_argument('--epochs', default=50, type=int,
+                        help='total number of training epochs')
     parser.add_argument('--eval', action='store_true')
     parser.add_argument('--num_workers', default=8, type=int)
     parser.add_argument('--test', action='store_true')
@@ -106,38 +108,29 @@ def get_args_parser():
     parser.add_argument('--use_frm', action='store_true',
                         help="Enable the frm.")
     
-    parser.add_argument('--lambda_ts', type=float, default=0.1,
-                    help='Weight for teacher-student FRM reconstruction loss')
-    parser.add_argument('--ema_momentum', type=float, default=0.996,
-                    help='EMA momentum for teacher model update')
-    
-    parser.add_argument('--use_selfeq', action='store_true', 
-                   help='Use SelfEQ self-consistency loss')
-    parser.add_argument('--lambda_selfeq_sim', type=float, default=1.0,
-                    help='Weight for SelfEQ similarity loss')
-    parser.add_argument('--lambda_selfeq_cst', type=float, default=1.0,
-                    help='Weight for SelfEQ consistency loss')
-    parser.add_argument('--selfeq_threshold', type=float, default=0.8,
-                    help='Threshold k for RoI mask in SelfEQ')
-    
-    parser.add_argument('--selfeq_freq', type=int, default=5,
-                   help='Apply SelfEQ every N iterations (default: 5)')
-    parser.add_argument('--selfeq_start_epoch', type=int, default=5,
-                    help='Start SelfEQ after this epoch (default: 5)')
-    
-    # SelfEQ loss type
-    parser.add_argument('--selfeq_loss_type', type=str, default='balanced',
-                        choices=['conservative', 'balanced', 'aggressive', 'hybrid'],
-                        help='Type of SelfEQ loss formulation')
-    parser.add_argument('--selfeq_temperature', type=float, default=4.0,
-                        help='Temperature for KL divergence in consistency loss')
-    parser.add_argument('--alpha', type=float, default=0.5,
-                        help='balance between losses in selfeq')
-    parser.add_argument('--use_kl', action='store_true',
-                        help='use kl divergence loss')
-    parser.add_argument('--use_viseq', action='store_true', 
-                   help='Use VisualEQ self-consistency loss')
-    
+    # ── Mask-free occlusion gate ────────────────────────────────────
+    parser.add_argument('--use_mask_free_gate', action='store_true',
+                        help='Enable mask-free soft occlusion gating')
+
+    # ── Efficient FRM ───────────────────────────────────────────────
+    parser.add_argument('--use_efficient_frm', action='store_true',
+                        help='Use WSA + MS-DeformAttn FRM instead of original FIM')
+
+    # ── MoE decoder ─────────────────────────────────────────────────
+    parser.add_argument('--use_moe_decoder', action='store_true',
+                        help='Replace standard decoder with MoE decoder')
+
+    # ── Phased training schedule ────────────────────────────────────
+    parser.add_argument('--frm_warmup_epochs', type=int, default=5,
+                        help='Phase 1 length: train gate+FRM only (MoE OFF). '
+                             'Set to 0 to enable everything from the start.')
+    parser.add_argument('--moe_start_epoch', type=int, default=5,
+                        help='Epoch at which to enable MoE decoder losses '
+                             '(L_Y, L_bal). Should be >= frm_warmup_epochs.')
+    parser.add_argument('--freeze_backbone_during_frm_warmup', action='store_true',
+                        help='Freeze backbone+bert during Phase 1 to prevent '
+                             'catastrophic forgetting while gate/FRM learn.')
+
     # training parameters
     parser.add_argument(
         "--train_with_exemplar_only",
@@ -235,14 +228,8 @@ def main(args):
         model = torch.nn.parallel.DistributedDataParallel(model, device_ids=[args.gpu], find_unused_parameters=args.find_unused_params)
         model._set_static_graph()
         model_without_ddp = model.module
-    
-    from copy import deepcopy
-
-    teacher_model = deepcopy(model_without_ddp if 'model_without_ddp' in locals() else model)
-    for p in teacher_model.parameters():
-        p.requires_grad_(False)
-    teacher_model.eval()
-    teacher_model.to(device)
+    # NOTE: teacher_model is created AFTER weight loading below so it
+    # inherits the pretrained CountGD weights, not random initialisation.
 
     n_parameters = sum(p.numel() for p in model.parameters() if p.requires_grad)
     logger.info('number of params:'+str(n_parameters))
@@ -333,6 +320,25 @@ def main(args):
         state = checkpoint.get('model', checkpoint.get('state_dict', checkpoint))
         model_without_ddp.load_state_dict(clean_state_dict(state), strict=False)
 
+        # If the checkpoint was saved before MoE was ever active (epoch < moe_start_epoch),
+        # moe_decoder.layers were still at random-init when saved.  Sync them now so that
+        # the first MoE epoch doesn't see the loss spike.
+        _ckpt_epoch = checkpoint.get('epoch', -1)
+        _moe_start  = getattr(args, 'moe_start_epoch', 999)
+        if hasattr(model_without_ddp, 'moe_decoder') and _ckpt_epoch < _moe_start:
+            moe = model_without_ddp.moe_decoder
+            src = model_without_ddp.transformer.decoder
+            for i, src_layer in enumerate(src.layers):
+                moe.layers[i].load_state_dict(src_layer.state_dict())
+            if hasattr(moe, 'norm') and hasattr(src, 'norm') and src.norm is not None:
+                moe.norm.load_state_dict(src.norm.state_dict())
+            if hasattr(moe, 'ref_point_head') and hasattr(src, 'ref_point_head'):
+                moe.ref_point_head.load_state_dict(src.ref_point_head.state_dict())
+            if hasattr(moe, 'query_scale') and hasattr(src, 'query_scale') and src.query_scale is not None:
+                moe.query_scale.load_state_dict(src.query_scale.state_dict())
+            logger.info(f"Resume: MoE decoder layers synced from transformer.decoder "
+                        f"(checkpoint epoch {_ckpt_epoch} < moe_start {_moe_start}).")
+
         # Restore training state if present
         if (not args.eval) and all(k in checkpoint for k in ('optimizer', 'lr_scheduler', 'epoch')):
             optimizer.load_state_dict(checkpoint['optimizer'])
@@ -360,12 +366,55 @@ def main(args):
         _load_output = model_without_ddp.load_state_dict(_tmp_st, strict=False)
         logger.info(str(_load_output))
 
- 
-    
+        # ── Sync MoE decoder attention layers from pretrained decoder ──────
+        # CRITICAL: MoETransformerDecoder.__init__ deepcopies transformer.decoder
+        # layers BEFORE the pretrained checkpoint is loaded, so moe_decoder.layers
+        # end up with RANDOM weights (not the pretrained CountGD weights).
+        # When MoE activates at epoch `moe_start_epoch`, 6 random attention layers
+        # exponentially amplify decoder features → logits of ~34,000 → loss spike.
+        #
+        # Fix: after the checkpoint is loaded, re-sync every component that
+        # MoETransformerDecoder deepcopied from the standard decoder.
+        if hasattr(model_without_ddp, 'moe_decoder'):
+            moe = model_without_ddp.moe_decoder
+            src = model_without_ddp.transformer.decoder
+            # (a) attention backbone layers — the main cause of the spike
+            for i, src_layer in enumerate(src.layers):
+                moe.layers[i].load_state_dict(src_layer.state_dict())
+            # (b) final LayerNorm
+            if hasattr(moe, 'norm') and hasattr(src, 'norm') and src.norm is not None:
+                moe.norm.load_state_dict(src.norm.state_dict())
+            # (c) ref_point_head and query_scale (positional projections)
+            if hasattr(moe, 'ref_point_head') and hasattr(src, 'ref_point_head'):
+                moe.ref_point_head.load_state_dict(src.ref_point_head.state_dict())
+            if hasattr(moe, 'query_scale') and hasattr(src, 'query_scale') and src.query_scale is not None:
+                moe.query_scale.load_state_dict(src.query_scale.state_dict())
+            # (d) bbox_embed / class_embed are shared references — no copy needed
+            logger.info("MoE decoder attention layers synced from pretrained "
+                        "transformer.decoder (fixes random-init loss spike at "
+                        "moe_start_epoch).")
+
+    # ── Build teacher AFTER weights are loaded ───────────────────────
+    # This ensures the frozen teacher starts from the pretrained CountGD
+    # checkpoint, not random weights.
+    from copy import deepcopy
+    teacher_model = deepcopy(model_without_ddp)
+    for p in teacher_model.parameters():
+        p.requires_grad_(False)
+    teacher_model.eval()
+    teacher_model.to(device)
+    logger.info("Teacher model created from pretrained weights (frozen).")
+
+
     if args.eval:
         os.environ['EVAL_FLAG'] = 'TRUE'
+        # teacher_model may not exist yet on pure --eval runs (no training loop);
+        # in that case we evaluate with the main model as usual.
+        _eval_teacher = teacher_model if 'teacher_model' in dir() else None
         test_stats, coco_evaluator = evaluate(model, model_without_ddp, criterion, postprocessors,
-                                              data_loader_val, base_ds, device, args.output_dir, wo_class_error=wo_class_error, args=args)
+                                              data_loader_val, base_ds, device, args.output_dir,
+                                              wo_class_error=wo_class_error, args=args,
+                                              teacher_model=_eval_teacher)
         if args.output_dir:
             utils.save_on_master(coco_evaluator.coco_eval["bbox"].eval, output_dir / "eval.pth")
 
@@ -382,11 +431,58 @@ def main(args):
     start_time = time.time()
     best_map_holder = BestMetricHolder(init_res=100.0, better='small', use_ema=False)
 
+    # ── Phased training schedule ────────────────────────────────────
+    # Phase 1 (epochs [0, frm_warmup_epochs)):
+    #   Gate + FRM learn to reconstruct.  MoE decoder is disabled
+    #   (falls back to the standard decoder).  Backbone / BERT can
+    #   optionally be frozen so the pre-trained detection head doesn't
+    #   drift while the new modules warm up.
+    #
+    # Phase 2 (epochs [moe_start_epoch, ...)):
+    #   Everything is enabled: Gate + FRM + MoE decoder.
+    #   All losses (including L_Y, L_bal) are active.
+    #
+    # If you load pre-trained CountGD weights via --pretrain_model_path,
+    # the base detector already knows visible counting.  You only need
+    # Phase 1 (a few epochs) to stabilise Gate + FRM before Phase 2.
+    frm_warmup  = getattr(args, 'frm_warmup_epochs', 5)
+    moe_start   = getattr(args, 'moe_start_epoch', 5)
+    freeze_bb   = getattr(args, 'freeze_backbone_during_frm_warmup', False)
+
     for epoch in range(args.start_epoch, args.epochs):
         
         epoch_start_time = time.time()
         if args.distributed:
             sampler_train.set_epoch(epoch)
+
+        # ── Per-epoch phase toggling ──────────────────────────────────
+        in_frm_warmup = epoch < frm_warmup
+        moe_active    = epoch >= moe_start
+
+        # Toggle MoE decoder at the model level
+        if hasattr(model_without_ddp, 'use_moe_decoder'):
+            model_without_ddp.use_moe_decoder = (
+                getattr(args, 'use_moe_decoder', False) and moe_active
+            )
+
+        # Freeze / unfreeze backbone + BERT during FRM warmup
+        if freeze_bb:
+            for name, param in model.named_parameters():
+                if any(kw in name for kw in ['backbone.0', 'bert']):
+                    param.requires_grad_(not in_frm_warmup)
+
+        if in_frm_warmup and not moe_active:
+            phase_str = f"Phase 1  (FRM warmup, MoE OFF)"
+        elif moe_active:
+            phase_str = f"Phase 2  (full: Gate+FRM+MoE)"
+        else:
+            phase_str = f"Phase 0  (base CountGD only)"
+
+        phase_msg = (f"[Epoch {epoch}] {phase_str}  |  "
+                     f"frm_warmup={frm_warmup}  moe_start={moe_start}")
+        print(phase_msg)
+        if logger is not None:
+            logger.info(phase_msg)
 
         train_stats = train_one_epoch(
             model, criterion, data_loader_train, optimizer, device, epoch,
@@ -412,10 +508,12 @@ def main(args):
 
                 utils.save_on_master(weights, checkpoint_path)
                 
-        # eval
+        # eval — use the EMA teacher when available (better generalisation)
+        _eval_teacher = teacher_model if 'teacher_model' in dir() else None
         val_mae, test_stats, coco_evaluator = evaluate(
             model, model_without_ddp, criterion, postprocessors, data_loader_val, base_ds, device, args.output_dir,
-            wo_class_error=wo_class_error, args=args, logger=(logger if args.save_log else None)
+            wo_class_error=wo_class_error, args=args, logger=(logger if args.save_log else None),
+            teacher_model=_eval_teacher,
         )
         map_regular = test_stats['coco_eval_bbox'][0]
         _isbest = best_map_holder.update(val_mae, epoch, is_ema=False)

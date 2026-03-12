@@ -28,6 +28,9 @@ import datasets.transforms as T
 from util.box_ops import box_cxcywh_to_xyxy, box_iou
 import math
 
+# Import improved occlusion strategies
+from datasets.occlusion_improved import ImprovedRandomOcclusion, AdaptiveMultiPatchOcclusion
+
 __all__ = ['build']
 
 
@@ -327,38 +330,99 @@ dataset_hook_register = {
 
 class RandomOcclusion:
     """
-    Artificially creates a random rectangular occlusion mask for training.
-    This version handles variable image sizes and creates rectangular patches.
+    Artificially creates a random rectangular occlusion mask for training
+    and fills the patch with one of several augmentation strategies.
+
+    fill_mode choices
+    -----------------
+    'zeros'   – black rectangle (original behaviour, but risks shortcut)
+    'noise'   – Gaussian noise fills the patch
+    'shuffle' – pixels from a random non-overlapping region are copy-pasted
+    'mixed'   – randomly picks one of the three modes each call
+
+    Using 'mixed' (default) prevents the gate from learning low-intensity
+    shortcuts: it must learn semantics, not pixel statistics.
     """
-    def __init__(self, patch_size=32, prob=0.5):
+    def __init__(self, patch_size=32, prob=0.5, fill_mode='mixed'):
         self.max_patch_size = patch_size
         self.prob = prob
-        self.min_patch_dim = 128  
+        self.min_patch_dim = 128
+        assert fill_mode in ('zeros', 'noise', 'shuffle', 'mixed'), \
+            f"Unknown fill_mode: {fill_mode}"
+        self.fill_mode = fill_mode
+
+    def _get_patch_coords(self, h, w):
+        """Return (y1, x1, patch_h, patch_w) or None if image too small."""
+        max_h = min(h, self.max_patch_size)
+        max_w = min(w, self.max_patch_size)
+        if max_h <= self.min_patch_dim or max_w <= self.min_patch_dim:
+            return None
+        patch_h = random.randint(self.min_patch_dim, max_h)
+        patch_w = random.randint(self.min_patch_dim, max_w)
+        if h <= patch_h or w <= patch_w:
+            return None
+        y1 = random.randint(0, h - patch_h)
+        x1 = random.randint(0, w - patch_w)
+        return y1, x1, patch_h, patch_w
 
     def __call__(self, img, target):
-        # Only apply occlusion with a certain probability
         if random.random() > self.prob:
             target['occlusion_mask'] = torch.zeros_like(img[0], dtype=torch.bool)
             return img, target
 
-        h, w = img.shape[1:]
+        C, h, w = img.shape
         mask = torch.zeros((h, w), dtype=torch.bool)
 
-        # Determine the maximum possible patch height and width based on image size
-        max_h = min(h, self.max_patch_size)
-        max_w = min(w, self.max_patch_size)
+        coords = self._get_patch_coords(h, w)
+        if coords is None:
+            target['occlusion_mask'] = mask
+            return img, target
 
-        # Proceed only if the image is large enough for a minimal patch
-        if max_h > self.min_patch_dim and max_w > self.min_patch_dim:
-            # Generate random rectangular patch dimensions
-            patch_h = random.randint(self.min_patch_dim, max_h)
-            patch_w = random.randint(self.min_patch_dim, max_w)
+        y1, x1, ph, pw = coords
+        mask[y1:y1 + ph, x1:x1 + pw] = True
 
-            # Generate random top-left coordinates for the patch
-            if h > patch_h and w > patch_w:
-                x1 = random.randint(0, w - patch_w)
-                y1 = random.randint(0, h - patch_h)
-                mask[y1:y1 + patch_h, x1:x1 + patch_w] = True
+        # Choose fill strategy
+        mode = self.fill_mode
+        if mode == 'mixed':
+            mode = random.choice(['zeros', 'noise', 'shuffle'])
+
+        img = img.clone()
+        if mode == 'zeros':
+            img[:, y1:y1 + ph, x1:x1 + pw] = 0.0
+
+        elif mode == 'noise':
+            # Gaussian noise with same mean/std as the patch for seamless blend
+            patch = img[:, y1:y1 + ph, x1:x1 + pw]
+            mu = patch.mean(dim=(1, 2), keepdim=True)
+            sigma = patch.std(dim=(1, 2), keepdim=True).clamp(min=0.05)
+            noise = torch.randn_like(patch) * sigma + mu
+            img[:, y1:y1 + ph, x1:x1 + pw] = noise.clamp(
+                img.min().item(), img.max().item()
+            )
+
+        elif mode == 'shuffle':
+            # Copy-paste from a random disjoint region of the same image
+            # Find a region that doesn't overlap with the mask patch
+            for _ in range(10):
+                src = self._get_patch_coords(h, w)
+                if src is None:
+                    break
+                sy1, sx1, sph, spw = src
+                # Accept if no overlap
+                y_overlap = (sy1 < y1 + ph) and (sy1 + sph > y1)
+                x_overlap = (sx1 < x1 + pw) and (sx1 + spw > x1)
+                if not (y_overlap and x_overlap):
+                    # Resize source patch to destination size via interpolation
+                    src_patch = img[:, sy1:sy1 + sph, sx1:sx1 + spw].unsqueeze(0)
+                    dst_patch = torch.nn.functional.interpolate(
+                        src_patch, size=(ph, pw), mode='bilinear', align_corners=False
+                    ).squeeze(0)
+                    img[:, y1:y1 + ph, x1:x1 + pw] = dst_patch
+                    break
+            else:
+                # Fall back to noise if no non-overlapping region found
+                img[:, y1:y1 + ph, x1:x1 + pw] = torch.randn(C, ph, pw,
+                    device=img.device) * 0.1
 
         target['occlusion_mask'] = mask
         return img, target
@@ -725,13 +789,45 @@ def make_coco_transforms(image_set, fix_size=False, strong_aug=False, args=None)
 
     if image_set == 'train':
 
-        
-        if args.masking_strategy == 'random_patch':
-            occlusion_transform = RandomOcclusion(
-                patch_size=args.mask_patch_size, prob=args.mask_patch_prob)
+
+        if args.masking_strategy == 'adaptive':
+            # NEW: Adaptive multi-patch occlusion (RECOMMENDED)
+            occlusion_transform = AdaptiveMultiPatchOcclusion(
+                prob=args.mask_patch_prob,
+                base_coverage=getattr(args, 'base_coverage', 0.30),
+                min_patch_size=getattr(args, 'min_patch_size', 64),
+                max_patch_size=args.mask_patch_size,
+                allow_no_occlusion=getattr(args, 'allow_no_occlusion', True),
+                no_occlusion_prob=getattr(args, 'no_occlusion_prob', 0.15),
+            )
+        elif args.masking_strategy == 'improved':
+            # NEW: Configurable multi-patch occlusion
+            occlusion_transform = ImprovedRandomOcclusion(
+                min_patches=getattr(args, 'min_patches', 1),
+                max_patches=getattr(args, 'max_patches', 3),
+                prob=args.mask_patch_prob,
+                min_obj_coverage=getattr(args, 'min_obj_coverage', 0.20),
+                max_obj_coverage=getattr(args, 'max_obj_coverage', 0.45),
+                min_patch_size=getattr(args, 'min_patch_size', 64),
+                max_patch_size=args.mask_patch_size,
+                allow_no_occlusion=getattr(args, 'allow_no_occlusion', True),
+                no_occlusion_prob=getattr(args, 'no_occlusion_prob', 0.15),
+            )
         elif args.masking_strategy == 'object_aware':
+            # LEGACY: Single-patch object-aware occlusion
             occlusion_transform = RandomOcclusionObjectAware(
-                patch_size=args.mask_patch_size, prob=args.mask_patch_prob)
+                patch_size=args.mask_patch_size,
+                prob=args.mask_patch_prob
+            )
+        elif args.masking_strategy == 'random_patch':
+            # LEGACY: Simple random patch
+            occlusion_transform = RandomOcclusion(
+                patch_size=args.mask_patch_size,
+                prob=args.mask_patch_prob
+            )
+        else:
+            raise ValueError(f"Unknown masking_strategy: {args.masking_strategy}. "
+                           f"Choose from: 'adaptive', 'improved', 'object_aware', 'random_patch'")
 
         if fix_size:
             return T.Compose([

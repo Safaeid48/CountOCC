@@ -10,7 +10,7 @@
   "val": [
     {
       "root": "./data/FSC147_OCC/images",
-      "anno": "./data/FSC147_OCC/annotationa/fsc147_val_occ.json",
+      "anno": "./data/FSC147_OCC/annotations/fsc147_val_occ.json",
       "label_map": null,
       "dataset_mode": "coco"
     }

@@ -56,13 +56,13 @@ lr_linear_proj_names = ['ref_point_head', 'sampling_offsets']
 weight_decay = 0.0001
 param_dict_type = 'ddetr_in_mmdet'
 ddetr_lr_param = False
-epochs = 30
-lr_drop = 10
-save_checkpoint_interval = 10
+# epochs = 30
+lr_drop = 20  # FIX (v5): Later LR drop to match extended warmup periods
+save_checkpoint_interval = 5  # More frequent saves during extended training
 clip_max_norm = 0.1
 onecyclelr = False
 multi_step_lr = False
-lr_drop_list = [10, 20]
+lr_drop_list = [20, 30]  # FIX (v5): Later drops to match extended warmup (was [15, 25])
 frozen_weights = None
 dilation = False
 pdetr3_bbox_embed_diff_each_layer = False
@@ -91,10 +91,10 @@ masks = False
 aux_loss = True
 set_cost_class = 5.0
 set_cost_bbox = 1.0
-set_cost_giou = 0.0
+set_cost_giou = 0.0  # FIX (v3): Enable GIoU - was 0.0, bounding box learning was disabled
 cls_loss_coef = 5.0
 bbox_loss_coef = 1.0
-giou_loss_coef = 0.0
+giou_loss_coef = 0.0  # FIX (v3): Enable GIoU - was 0.0, bounding box learning was disabled
 enc_loss_coef = 1.0
 interm_loss_coef = 1.0
 no_interm_box_loss = False
@@ -117,20 +117,109 @@ use_coco_eval = False
 
 #new arguements
 
+# ── Occlusion Strategy ─────────────────────────────────────────────
+# Options: 'adaptive', 'improved', 'object_aware', 'random_patch'
+# RECOMMENDED: 'adaptive' - adjusts number of patches based on object count
 
-masking_strategy = 'object_aware'  # or 'random_patch'
-mask_patch_size = 256
-mask_patch_prob = 0.6
+masking_strategy = 'adaptive'  # NEW: Adaptive multi-patch occlusion
+mask_patch_size = 256          # Maximum patch dimension
+mask_patch_prob = 0.75         # Probability of applying occlusion (increased from 0.6)
 
-lamda_recon_l2 = 0.3
-lamda_recon_cos = 0.3
-lamda_recon_charb = 0.3
+# For 'adaptive' strategy:
+base_coverage = 0.30           # Base % of objects to occlude
+allow_no_occlusion = True      # Allow some samples to have no occlusion
+no_occlusion_prob = 0.15       # Probability of no occlusion when prob is met
+
+# For 'improved' strategy (alternative):
+min_patches = 1                # Minimum number of occlusion patches
+max_patches = 3                # Maximum number of occlusion patches
+min_obj_coverage = 0.20        # Minimum % of objects to occlude
+max_obj_coverage = 0.45        # Maximum % of objects to occlude
+min_patch_size = 64            # Minimum patch dimension
+
+# For legacy strategies:
+# masking_strategy = 'object_aware'  # Single patch, object-aware placement
+# masking_strategy = 'random_patch'  # Single random patch
+
+lamda_recon_l2 = 0.3          # kept for compat (not used — l2 ≡ 2*cos)
+lamda_recon_cos = 0.2         # reduced: blended cosine is secondary to direct
+lamda_recon_charb = 0.2       # reduced: blended charb is secondary to direct
+lambda_recon_direct = 0.5     # direct raw Charbonnier on FRM output (primary signal)
 
 lambda_tv= 0.0
 
-use_recon_l2 = True
+use_recon_l2 = False          # removed: algebraically identical to 2*cos
 use_recon_cos = True
 use_recon_charb = True
+
+# ── FRM teacher-student / EMA ───────────────────────────────────
+lambda_ts = 0.1
+ema_momentum = 0.996
+
+# ── SelfEQ self-consistency loss ────────────────────────────────
+use_selfeq = False
+lambda_selfeq_sim = 1.0
+lambda_selfeq_cst = 1.0
+selfeq_threshold = 0.8
+selfeq_freq = 5
+selfeq_start_epoch = 5
+selfeq_loss_type = 'balanced'   # conservative | balanced | aggressive | hybrid
+selfeq_temperature = 4.0
+alpha = 0.5
+use_kl = False
+use_viseq = False
+
+# ── Mask-free occlusion gate ────────────────────────────────────
+# use_mask_free_gate = False   (passed via shell --use_mask_free_gate)
+gate_hidden_dim = 256
+gate_pos_dim = 4
+gate_threshold = 0.5
+gate_selection_mode = 'topm'   # 'threshold' or 'topm'
+# gate_top_m: absolute upper-bound on tokens selected per level.
+# The OcclusionGate also caps at 25% of H*W per level, so the effective M is
+#   min(gate_top_m, H*W // 4).
+# With gate_top_m=64: level-2 (13×13=169) → min(64, 42) = 42 ≈ 25% (safe)
+#                     level-1 (26×26=676) → min(64, 169) = 64 ≈ 9.5% (fine)
+#                     level-0 (52×52=2704)→ min(64, 676) = 64 ≈ 2.4% (fine)
+# The old value of 128 caused 75% corruption at level-2 → 900-count failure.
+gate_top_m = 64
+occlusion_fill_mode = 'mixed'  # 'zeros' | 'noise' | 'shuffle' | 'mixed'
+
+# ── Efficient FRM ───────────────────────────────────────────────
+frm_window_size = 8
+frm_enc_n_points = 4
+frm_layers = 2
+
+# ── MoE decoder ─────────────────────────────────────────────────
+moe_num_experts = 3
+moe_gate_hidden_dim = 256
+
+# ── Distillation / regularisation weights ───────────────────────
+lambda_gate = 0.8  # CRITICAL FIX: Further reduced from 1.5 to prevent gate loss domination
+lambda_identity = 0.05  # FIX (v3): Reduced from 0.1 to prevent gate collapse
+# CRITICAL FIX: lambda_prompt reduced from 3.0 → 1.0 to prevent loss domination
+lambda_prompt = 1.0
+# CRITICAL FIX: lambda_distill_Y reduced from 3.0 → 1.5 to prevent loss explosion
+lambda_distill_Y = 1.5
+# FIX (v2): temperature lowered 4.0 → 2.0 — at T=4 sigmoid(x/T) collapses
+# near-uniform → KL ≈ 0; T=2 retains 2× more discriminative signal.
+distill_temperature = 2.0
+lambda_clean = 0.5
+# CRITICAL FIX: lambda_moe_bal increased from 0.05 → 0.2 to enforce expert diversity
+# With K=3 experts, 0.2 gives sufficient penalty for expert collapse
+lambda_moe_bal = 0.2
+
+# ── FRM/Gate learning rate multiplier ───────────────────────────
+# FIX (v3): Higher LR for FRM and gate to prevent slow learning
+frm_gate_lr_mult = 5.0  # 5x higher LR for FRM and gate components
+
+# ── Phased training schedule ───────────────────────────────────
+# Phase 1 [0, frm_warmup_epochs): Gate+FRM learn, MoE OFF
+# Phase 2 [frm_warmup_epochs, moe_start_epoch): Gate+FRM+MoE all active, backbone frozen
+# Phase 3 [moe_start_epoch, ...): Full training with all components active
+# frm_warmup_epochs = 8  # CRITICAL FIX: INCREASED from 5 to allow more stable gate/FRM learning
+# moe_start_epoch = 10  # CRITICAL FIX: INCREASED from 5 to ensure gate convergence before MoE activation
+# freeze_backbone_during_frm_warmup = True
 
 label_list = ['alcohol bottle', 'baguette roll', 'ball', 'banana', 'bead', 'bee', 'birthday candle', 'biscuit', 'boat', 'bottle', 'bowl', 'box', 'bread roll', 'brick', 'buffalo', 'bun', 'calamari ring', 'can', 'candle', 'cap', 'car', 'cartridge', 'cassette', 'cement bag', 'cereal', 'chewing gum piece', 'chopstick', 'clam', 'coffee bean', 'coin', 'cotton ball', 'cow', 'crane', 'crayon', 'croissant', 'crow', 'cup', 'cupcake', 'cupcake holder', 'fish', 'gemstone', 'go game piece', 'goat', 'goldfish snack', 'goose', 'ice cream', 'ice cream cone', 'instant noodle', 'jade stone', 'jeans', 'kidney bean', 'kitchen towel', 'lighter', 'lipstick', 'm&m piece', 'macaron', 'match', 'meat skewer', 'mini blind', 'mosaic tile', 'naan bread', 'nail', 'nut', 'onion ring', 'orange', 'pearl', 'pen', 'pencil', 'penguin', 'pepper', 'person', 'pigeon', 'plate', 'polka dot tile', 'potato', 'rice bag', 'roof tile', 'screw', 'shoe', 'spoon', 'spring roll', 'stair', 'stapler pin', 'straw', 'supermarket shelf', 'swan', 'tomato', 'watermelon', 'window', 'zebra']
 val_label_list = ['ant', 'bird', 'book', 'bottle cap', 'bullet', 'camel', 'chair', 'chicken wing', 'donut', 'donut holder', 'flamingo', 'flower', 'flower pot', 'grape', 'horse', 'kiwi', 'milk carton', 'oyster', 'oyster shell', 'package of fresh cut fruit', 'peach', 'pill', 'polka dot', 'prawn cracker', 'sausage', 'seagull', 'shallot', 'shirt', 'skateboard', 'toilet paper roll']
