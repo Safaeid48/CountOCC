@@ -17,6 +17,7 @@
 # ------------------------------------------------------------------------
 
 from typing import Optional
+from contextlib import nullcontext
 
 import torch
 import torch.utils.checkpoint as checkpoint
@@ -35,6 +36,14 @@ from .utils import (
     gen_sineembed_for_position,
     get_sine_pos_embed,
 )
+
+
+def _autocast_disabled(device_type: str):
+    if hasattr(torch, "amp") and hasattr(torch.amp, "autocast"):
+        return torch.amp.autocast(device_type=device_type, enabled=False)
+    if device_type == "cuda":
+        return torch.cuda.amp.autocast(enabled=False)
+    return nullcontext()
 
 
 class Transformer(nn.Module):
@@ -872,7 +881,7 @@ class DeformableTransformerDecoderLayer(nn.Module):
         return tensor if pos is None else tensor + pos
 
     def forward_ffn(self, tgt):
-        with torch.cuda.amp.autocast(enabled=False):
+        with _autocast_disabled(tgt.device.type):
             tgt2 = self.linear2(self.dropout3(self.activation(self.linear1(tgt))))
         tgt = tgt + self.dropout4(tgt2)
         tgt = self.norm3(tgt)

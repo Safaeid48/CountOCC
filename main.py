@@ -103,6 +103,9 @@ def get_args_parser():
     parser.add_argument("--local-rank", type=int, help='local rank for DistributedDataParallel')
     parser.add_argument('--amp', action='store_true',
                         help="Train with mixed precision")
+    parser.add_argument('--amp_dtype', type=str, default='fp16',
+                        choices=['fp16', 'bf16'],
+                        help='Autocast dtype when --amp is enabled.')
     
     
     parser.add_argument('--use_frm', action='store_true',
@@ -111,25 +114,31 @@ def get_args_parser():
     # ── Mask-free occlusion gate ────────────────────────────────────
     parser.add_argument('--use_mask_free_gate', action='store_true',
                         help='Enable mask-free soft occlusion gating')
+    parser.add_argument('--meanflow_cap_tokens', action='store_true',
+                        help='Enable capped visible/masked token subsampling in MeanFlow attention.')
+    parser.add_argument('--meanflow_use_sparse_self_attn', action='store_true',
+                        help='Use kNN-sparse masked self-attention inside MeanFlow DiT.')
+    parser.add_argument('--meanflow_jvp_full_precision', action='store_true',
+                        help='Run the MeanFlow JVP branch in full precision instead of AMP dtype.')
+    parser.add_argument('--meanflow_jvp_dtype', type=str, default='amp',
+                        choices=['amp', 'fp16', 'bf16', 'fp32'],
+                        help='Precision override for the MeanFlow JVP branch.')
 
     # ── Efficient FRM ───────────────────────────────────────────────
     parser.add_argument('--use_efficient_frm', action='store_true',
-                        help='Use WSA + MS-DeformAttn FRM instead of original FIM')
+                        help='Legacy flag kept for compatibility; MeanFlow DiT is used instead.')
 
     # ── MoE decoder ─────────────────────────────────────────────────
     parser.add_argument('--use_moe_decoder', action='store_true',
-                        help='Replace standard decoder with MoE decoder')
+                        help='Legacy flag kept for compatibility; the base decoder is always used.')
 
     # ── Phased training schedule ────────────────────────────────────
     parser.add_argument('--frm_warmup_epochs', type=int, default=5,
-                        help='Phase 1 length: train gate+FRM only (MoE OFF). '
-                             'Set to 0 to enable everything from the start.')
+                        help='Legacy alias for MeanFlow auxiliary warmup epochs.')
     parser.add_argument('--moe_start_epoch', type=int, default=5,
-                        help='Epoch at which to enable MoE decoder losses '
-                             '(L_Y, L_bal). Should be >= frm_warmup_epochs.')
+                        help='Legacy no-op kept for compatibility.')
     parser.add_argument('--freeze_backbone_during_frm_warmup', action='store_true',
-                        help='Freeze backbone+bert during Phase 1 to prevent '
-                             'catastrophic forgetting while gate/FRM learn.')
+                        help='Legacy alias for freezing backbone+BERT during MeanFlow warmup.')
 
     # training parameters
     parser.add_argument(
@@ -320,25 +329,6 @@ def main(args):
         state = checkpoint.get('model', checkpoint.get('state_dict', checkpoint))
         model_without_ddp.load_state_dict(clean_state_dict(state), strict=False)
 
-        # If the checkpoint was saved before MoE was ever active (epoch < moe_start_epoch),
-        # moe_decoder.layers were still at random-init when saved.  Sync them now so that
-        # the first MoE epoch doesn't see the loss spike.
-        _ckpt_epoch = checkpoint.get('epoch', -1)
-        _moe_start  = getattr(args, 'moe_start_epoch', 999)
-        if hasattr(model_without_ddp, 'moe_decoder') and _ckpt_epoch < _moe_start:
-            moe = model_without_ddp.moe_decoder
-            src = model_without_ddp.transformer.decoder
-            for i, src_layer in enumerate(src.layers):
-                moe.layers[i].load_state_dict(src_layer.state_dict())
-            if hasattr(moe, 'norm') and hasattr(src, 'norm') and src.norm is not None:
-                moe.norm.load_state_dict(src.norm.state_dict())
-            if hasattr(moe, 'ref_point_head') and hasattr(src, 'ref_point_head'):
-                moe.ref_point_head.load_state_dict(src.ref_point_head.state_dict())
-            if hasattr(moe, 'query_scale') and hasattr(src, 'query_scale') and src.query_scale is not None:
-                moe.query_scale.load_state_dict(src.query_scale.state_dict())
-            logger.info(f"Resume: MoE decoder layers synced from transformer.decoder "
-                        f"(checkpoint epoch {_ckpt_epoch} < moe_start {_moe_start}).")
-
         # Restore training state if present
         if (not args.eval) and all(k in checkpoint for k in ('optimizer', 'lr_scheduler', 'epoch')):
             optimizer.load_state_dict(checkpoint['optimizer'])
@@ -365,34 +355,6 @@ def main(args):
 
         _load_output = model_without_ddp.load_state_dict(_tmp_st, strict=False)
         logger.info(str(_load_output))
-
-        # ── Sync MoE decoder attention layers from pretrained decoder ──────
-        # CRITICAL: MoETransformerDecoder.__init__ deepcopies transformer.decoder
-        # layers BEFORE the pretrained checkpoint is loaded, so moe_decoder.layers
-        # end up with RANDOM weights (not the pretrained CountGD weights).
-        # When MoE activates at epoch `moe_start_epoch`, 6 random attention layers
-        # exponentially amplify decoder features → logits of ~34,000 → loss spike.
-        #
-        # Fix: after the checkpoint is loaded, re-sync every component that
-        # MoETransformerDecoder deepcopied from the standard decoder.
-        if hasattr(model_without_ddp, 'moe_decoder'):
-            moe = model_without_ddp.moe_decoder
-            src = model_without_ddp.transformer.decoder
-            # (a) attention backbone layers — the main cause of the spike
-            for i, src_layer in enumerate(src.layers):
-                moe.layers[i].load_state_dict(src_layer.state_dict())
-            # (b) final LayerNorm
-            if hasattr(moe, 'norm') and hasattr(src, 'norm') and src.norm is not None:
-                moe.norm.load_state_dict(src.norm.state_dict())
-            # (c) ref_point_head and query_scale (positional projections)
-            if hasattr(moe, 'ref_point_head') and hasattr(src, 'ref_point_head'):
-                moe.ref_point_head.load_state_dict(src.ref_point_head.state_dict())
-            if hasattr(moe, 'query_scale') and hasattr(src, 'query_scale') and src.query_scale is not None:
-                moe.query_scale.load_state_dict(src.query_scale.state_dict())
-            # (d) bbox_embed / class_embed are shared references — no copy needed
-            logger.info("MoE decoder attention layers synced from pretrained "
-                        "transformer.decoder (fixes random-init loss spike at "
-                        "moe_start_epoch).")
 
     # ── Build teacher AFTER weights are loaded ───────────────────────
     # This ensures the frozen teacher starts from the pretrained CountGD
@@ -431,23 +393,16 @@ def main(args):
     start_time = time.time()
     best_map_holder = BestMetricHolder(init_res=100.0, better='small', use_ema=False)
 
-    # ── Phased training schedule ────────────────────────────────────
-    # Phase 1 (epochs [0, frm_warmup_epochs)):
-    #   Gate + FRM learn to reconstruct.  MoE decoder is disabled
-    #   (falls back to the standard decoder).  Backbone / BERT can
-    #   optionally be frozen so the pre-trained detection head doesn't
-    #   drift while the new modules warm up.
-    #
-    # Phase 2 (epochs [moe_start_epoch, ...)):
-    #   Everything is enabled: Gate + FRM + MoE decoder.
-    #   All losses (including L_Y, L_bal) are active.
-    #
-    # If you load pre-trained CountGD weights via --pretrain_model_path,
-    # the base detector already knows visible counting.  You only need
-    # Phase 1 (a few epochs) to stabilise Gate + FRM before Phase 2.
-    frm_warmup  = getattr(args, 'frm_warmup_epochs', 5)
-    moe_start   = getattr(args, 'moe_start_epoch', 5)
-    freeze_bb   = getattr(args, 'freeze_backbone_during_frm_warmup', False)
+    meanflow_warmup = getattr(
+        args,
+        'meanflow_aux_warmup_epochs',
+        getattr(args, 'frm_warmup_epochs', 5),
+    )
+    freeze_bb = getattr(
+        args,
+        'freeze_backbone_during_meanflow_warmup',
+        getattr(args, 'freeze_backbone_during_frm_warmup', False),
+    )
 
     for epoch in range(args.start_epoch, args.epochs):
         
@@ -455,31 +410,21 @@ def main(args):
         if args.distributed:
             sampler_train.set_epoch(epoch)
 
-        # ── Per-epoch phase toggling ──────────────────────────────────
-        in_frm_warmup = epoch < frm_warmup
-        moe_active    = epoch >= moe_start
+        in_meanflow_warmup = epoch < meanflow_warmup
 
-        # Toggle MoE decoder at the model level
-        if hasattr(model_without_ddp, 'use_moe_decoder'):
-            model_without_ddp.use_moe_decoder = (
-                getattr(args, 'use_moe_decoder', False) and moe_active
-            )
-
-        # Freeze / unfreeze backbone + BERT during FRM warmup
+        # Freeze / unfreeze backbone + BERT during MeanFlow warmup
         if freeze_bb:
             for name, param in model.named_parameters():
                 if any(kw in name for kw in ['backbone.0', 'bert']):
-                    param.requires_grad_(not in_frm_warmup)
+                    param.requires_grad_(not in_meanflow_warmup)
 
-        if in_frm_warmup and not moe_active:
-            phase_str = f"Phase 1  (FRM warmup, MoE OFF)"
-        elif moe_active:
-            phase_str = f"Phase 2  (full: Gate+FRM+MoE)"
+        if in_meanflow_warmup:
+            phase_str = "MeanFlow Warmup"
         else:
-            phase_str = f"Phase 0  (base CountGD only)"
+            phase_str = "Joint Counting + MeanFlow"
 
         phase_msg = (f"[Epoch {epoch}] {phase_str}  |  "
-                     f"frm_warmup={frm_warmup}  moe_start={moe_start}")
+                     f"meanflow_warmup={meanflow_warmup}")
         print(phase_msg)
         if logger is not None:
             logger.info(phase_msg)

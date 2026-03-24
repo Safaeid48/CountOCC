@@ -39,9 +39,8 @@ import numpy as np
 
 
 from .fim_decoder import FIMDecoder, FIMDecoderLayer
+from .meanflow_dit import MeanFlowDiT
 from .occlusion_gate import OcclusionGate
-from .efficient_frm import EfficientFRM
-from .moe_decoder import MoETransformerDecoder
 
 
 class GroundingDINO(nn.Module):
@@ -73,18 +72,36 @@ class GroundingDINO(nn.Module):
         # FOR FRM
         use_frm=True,
         inpainting_decoder_layers=2,
-        # Mask-free gate + efficient FRM
+        use_meanflow_dit=None,
+        # Mask-free gate + MeanFlow DiT
         use_mask_free_gate=False,
         gate_hidden_dim=256,
         gate_selection_mode='topm',
         gate_threshold=0.5,
         gate_top_m=128,
-        # Efficient FRM
+        # MeanFlow DiT
+        meanflow_hidden_dim=256,
+        meanflow_num_heads=8,
+        meanflow_num_blocks=6,
+        meanflow_visible_num_points=4,
+        meanflow_use_sparse_self_attn=False,
+        meanflow_sparse_knn_k=16,
+        meanflow_num_global_latents=0,
+        meanflow_mlp_ratio=4.0,
+        meanflow_dropout=0.0,
+        meanflow_interval_prob=0.25,
+        meanflow_hidden_flow_clip=3.0,
+        meanflow_feature_delta_clip=2.0,
+        meanflow_max_visible_tokens=0,
+        meanflow_max_masked_tokens=0,
+        meanflow_cap_tokens=False,
+        meanflow_jvp_full_precision=False,
+        meanflow_jvp_dtype='amp',
+        # Legacy unused args kept for checkpoint / script compatibility
         frm_window_size=8,
         frm_num_wsa_layers=1,
         frm_use_shifted_window=False,
         frm_num_points=4,
-        # MoE decoder
         use_moe_decoder=False,
         moe_num_experts=3,
         moe_gate_hidden_dim=128,
@@ -235,38 +252,37 @@ class GroundingDINO(nn.Module):
 
         
 
-        self.use_frm = use_frm
+        self.backbone_channels = backbone.num_channels
+        self.use_meanflow_dit = use_frm if use_meanflow_dit is None else use_meanflow_dit
+        self.use_frm = self.use_meanflow_dit
+        self.use_moe_decoder = False
 
-        if self.use_frm:
-            
-            self.backbone_channels = backbone.num_channels
-
-           
-            self.mask_tokens = nn.ParameterList([
-                nn.Parameter(torch.randn(1, C) * 0.02)
-                for C in self.backbone_channels
-            ])
-
-            
-            self.fim_decoders = nn.ModuleList([
-                self._build_fim_decoder(
-                    C, nheads=8, num_layers=inpainting_decoder_layers)
-                for C in self.backbone_channels
-            ])
-
-            self.text_projections = nn.ModuleList([
-                nn.Linear(hidden_dim, C) if C != hidden_dim else nn.Identity()
-                for C in self.backbone_channels
-            ])
-
-            self.pos_projections = nn.ModuleList([
-                nn.Linear(self.hidden_dim,
-                          C) if C != hidden_dim else nn.Identity()
-                for C in self.backbone_channels
-            ])
+        if self.use_meanflow_dit:
+            self.meanflow_dit = MeanFlowDiT(
+                backbone_channels=self.backbone_channels,
+                prompt_dim=hidden_dim,
+                position_dim=hidden_dim,
+                hidden_dim=meanflow_hidden_dim,
+                n_heads=meanflow_num_heads,
+                n_blocks=meanflow_num_blocks,
+                visible_num_points=meanflow_visible_num_points,
+                use_sparse_self_attn=meanflow_use_sparse_self_attn,
+                sparse_knn_k=meanflow_sparse_knn_k,
+                num_global_latents=meanflow_num_global_latents,
+                mlp_ratio=meanflow_mlp_ratio,
+                dropout=meanflow_dropout,
+                interval_prob=meanflow_interval_prob,
+                hidden_flow_clip=meanflow_hidden_flow_clip,
+                feature_delta_clip=meanflow_feature_delta_clip,
+                max_visible_tokens=meanflow_max_visible_tokens,
+                max_masked_tokens=meanflow_max_masked_tokens,
+                cap_tokens=meanflow_cap_tokens,
+                jvp_full_precision=meanflow_jvp_full_precision,
+                jvp_dtype=meanflow_jvp_dtype,
+            )
 
         # ── Mask-free Occlusion Gate ──────────────────────────────────
-        self.use_mask_free_gate = use_mask_free_gate
+        self.use_mask_free_gate = use_mask_free_gate or self.use_meanflow_dit
         if self.use_mask_free_gate:
             self.occlusion_gate = OcclusionGate(
                 feature_channels=backbone.num_channels,
@@ -277,55 +293,12 @@ class GroundingDINO(nn.Module):
                 threshold=gate_threshold,
                 top_m=gate_top_m,
             )
-            # Efficient FRM (replaces oracle-mask FRM)
-            self.efficient_frm = EfficientFRM(
-                backbone_channels=backbone.num_channels,
-                hidden_dim=hidden_dim,
-                nhead=nheads,
-                num_points=frm_num_points,
-                window_size=frm_window_size,
-                num_wsa_layers=frm_num_wsa_layers,
-                use_shifted_window=frm_use_shifted_window,
-                dim_feedforward=hidden_dim * 4,
-                dropout=0.1,
-            )
-
-        # ── MoE Decoder ──────────────────────────────────────────────
-        self.use_moe_decoder = use_moe_decoder
-        if self.use_moe_decoder:
-            # Wrap the transformer decoder with MoE routing
-            self.moe_decoder = MoETransformerDecoder(
-                base_decoder=self.transformer.decoder,
-                d_model=hidden_dim,
-                d_ffn=transformer.decoder.layers[0].linear1.out_features
-                    if hasattr(transformer.decoder.layers[0], 'linear1') else 2048,
-                dropout=0.0,
-                n_levels=num_feature_levels,
-                n_heads=nheads,
-                n_points=4,
-                num_experts=moe_num_experts,
-                gate_hidden_dim=moe_gate_hidden_dim,
-                use_text_cross_attention=True,
-            )
 
         self._reset_parameters()
 
     def _build_fim_decoder(self, d_model, nheads, num_layers):
-        """Build a FIM decoder for a specific feature dimension"""
-        # Ensure nheads divides d_model
-        assert d_model % nheads == 0, f"d_model {d_model} must be divisible by nheads {nheads}"
-
-        decoder_layer = FIMDecoderLayer(
-            d_model=d_model,
-            nhead=nheads,
-            dim_feedforward=d_model * 4,  
-            dropout=0.1,
-            batch_first=True
-        )
-        return FIMDecoder(
-            decoder_layer=decoder_layer,
-            num_layers=num_layers,
-            norm=nn.LayerNorm(d_model)
+        raise RuntimeError(
+            "The legacy oracle-mask FRM decoder has been removed. Use MeanFlowDiT instead."
         )
 
     def _reset_parameters(self):
@@ -606,237 +579,43 @@ class GroundingDINO(nn.Module):
             self.train()
         return tensors
 
+    def _build_oracle_selected_indices(self, features, occlusion_mask):
+        gate_values = []
+        selected_indices = []
+
+        if occlusion_mask.dim() == 3:
+            occlusion_mask = occlusion_mask.unsqueeze(1)
+
+        for feature_nt in features:
+            feat, _ = feature_nt.decompose()
+            _, _, height, width = feat.shape
+            mask_dw = F.interpolate(
+                occlusion_mask.float(),
+                size=(height, width),
+                mode="nearest",
+            )
+            gate_values.append(mask_dw)
+            flat_mask = mask_dw.flatten(1) > 0.5
+            selected_indices.append(
+                [torch.where(flat_mask[b])[0] for b in range(flat_mask.shape[0])]
+            )
+
+        return gate_values, selected_indices
+
     @torch.jit.unused
     def _reconstruct_single_level(self, lvl, feature_nt, pos, occlusion_mask,
                               text_mem_raw, text_pad):
-        """
-        Inpaint features at a single pyramid level.
-        
-        Args:
-            lvl: level index (0, 1, 2, 3)
-            feature_nt: NestedTensor containing features and padding mask
-            pos: positional encoding for this level [B, C, h, w]
-            occlusion_mask: original occlusion mask [B, 1, H_orig, W_orig]
-            text_mem_raw: raw text embeddings [B, L, 768]
-            text_pad: text padding mask [B, L] (True = pad)
-        
-        Returns:
-            NestedTensor with inpainted features
-        """
-        src, pad_mask = feature_nt.decompose()  # [B, C, h, w]
-        B, C, h, w = src.shape
-
-        
-        if occlusion_mask.dim() == 3:
-            occlusion_mask = occlusion_mask.unsqueeze(1)
-        mask_dw = F.interpolate(
-            occlusion_mask.float(),
-            size=(h, w),
-            mode="nearest"
-        ).to(torch.bool)  # [B, 1, h, w]
-
-        
-        if not mask_dw.any():
-            return feature_nt, mask_dw
-
-        
-        src_flat = src.flatten(2).transpose(1, 2)   # [B, HW, C]
-        pos_flat = pos.flatten(2).transpose(1, 2)   # [B, HW, C]
-        m_flat = mask_dw.flatten(1)                 # [B, HW]
-
-        pos_proj = self.pos_projections[lvl](pos_flat)
-
-        completed = src_flat.clone()
-
-        
-        text_mem = self.text_projections[lvl](text_mem_raw)  # [B, L, C]
-
-        
-        mask_token = self.mask_tokens[lvl]  # [1, C]
-        decoder = self.fim_decoders[lvl]
-
-        
-        for b in range(B):
-            m = m_flat[b]  # [HW]
-
-            if not m.any():
-                continue
-
-            
-            vis = src_flat[b][~m]   # [Nv, C]
-            vpos = pos_proj[b][~m]  # [Nv, C]
-            qpos = pos_proj[b][m]   # [Nq, C]
-
-            Nv, Nq = vis.shape[0], qpos.shape[0]
-            if Nv == 0 or Nq == 0:
-                continue
-
-            
-            q = mask_token.expand(Nq, -1)  # [Nq, C]
-
-            
-            cond_mem = text_mem[b].unsqueeze(0)     # [1, L, C]
-            cond_kpm = text_pad[b].unsqueeze(0)     # [1, L]
-
-            
-            out = decoder(
-                tgt=q.unsqueeze(0),                  # [1, Nq, C]
-                memory=vis.unsqueeze(0),             # [1, Nv, C]
-                query_pos=qpos.unsqueeze(0),         # [1, Nq, C]
-                pos=vpos.unsqueeze(0),               # [1, Nv, C]
-                cond_memory=cond_mem,                # [1, L, C]
-                cond_pos=None,
-                cond_memory_key_padding_mask=cond_kpm  # [1, L]
-            ).squeeze(0)  # [Nq, C]
-
-            
-            completed[b][m] = out
-
-            # print("inpainted shape: ", out.shape, '\n')
-            # print("inpainted feat: ", out, "\n")
-
-        
-        inpainted_src = completed.transpose(1, 2).view(B, C, h, w)
-
-        
-        return NestedTensor(inpainted_src, pad_mask), mask_dw
+        raise RuntimeError(
+            "The legacy oracle-mask FRM path has been removed. Use the MeanFlowDiT path instead."
+        )
 
     
 
     def _forward_with_moe_decoder(self, srcs, masks, refpoint_embed, pos_embeds,
                                    tgt, attn_mask, text_dict, gate_values_pyr):
-        """
-        Run the transformer encoder, then use the MoE decoder instead of the base decoder.
-        This mirrors Transformer.forward() but replaces the decoder call.
-        """
-        transformer = self.transformer
-
-        # ─── Prepare encoder inputs (same as Transformer.forward) ───
-        src_flatten = []
-        mask_flatten = []
-        lvl_pos_embed_flatten = []
-        spatial_shapes = []
-        for lvl, (src, mask, pos_embed) in enumerate(zip(srcs, masks, pos_embeds)):
-            bs, c, h, w = src.shape
-            spatial_shape = (h, w)
-            spatial_shapes.append(spatial_shape)
-            src = src.flatten(2).transpose(1, 2)
-            mask = mask.flatten(1)
-            pos_embed = pos_embed.flatten(2).transpose(1, 2)
-            if transformer.num_feature_levels > 1 and transformer.level_embed is not None:
-                lvl_pos_embed = pos_embed + transformer.level_embed[lvl].view(1, 1, -1)
-            else:
-                lvl_pos_embed = pos_embed
-            lvl_pos_embed_flatten.append(lvl_pos_embed)
-            src_flatten.append(src)
-            mask_flatten.append(mask)
-
-        src_flatten = torch.cat(src_flatten, 1)
-        mask_flatten = torch.cat(mask_flatten, 1)
-        lvl_pos_embed_flatten = torch.cat(lvl_pos_embed_flatten, 1)
-        spatial_shapes = torch.as_tensor(spatial_shapes, dtype=torch.long, device=src_flatten.device)
-        level_start_index = torch.cat(
-            (spatial_shapes.new_zeros((1,)), spatial_shapes.prod(1).cumsum(0)[:-1])
+        raise RuntimeError(
+            "The MoE decoder path has been removed. GroundingDINO now always uses the base decoder."
         )
-        valid_ratios = torch.stack([transformer.get_valid_ratio(m) for m in masks], 1)
-
-        # ─── Run Encoder ───
-        memory, memory_text = transformer.encoder(
-            src_flatten,
-            pos=lvl_pos_embed_flatten,
-            level_start_index=level_start_index,
-            spatial_shapes=spatial_shapes,
-            valid_ratios=valid_ratios,
-            key_padding_mask=mask_flatten,
-            memory_text=text_dict["encoded_text"],
-            text_attention_mask=~text_dict["text_token_mask"],
-            position_ids=text_dict["position_ids"],
-            text_self_attention_masks=text_dict["text_self_attention_masks"],
-        )
-        text_dict["encoded_text"] = memory_text
-
-        # ─── Prepare decoder queries (same as Transformer.forward) ───
-        if transformer.two_stage_type == "standard":
-            from .utils import gen_encoder_output_proposals
-            output_memory, output_proposals = gen_encoder_output_proposals(
-                memory, mask_flatten, spatial_shapes
-            )
-            output_memory = transformer.enc_output_norm(transformer.enc_output(output_memory))
-            enc_outputs_class_unselected = transformer.enc_out_class_embed(output_memory, text_dict)
-            topk_logits = enc_outputs_class_unselected.max(-1)[0]
-            enc_outputs_coord_unselected = (
-                transformer.enc_out_bbox_embed(output_memory) + output_proposals
-            )
-            topk = transformer.num_queries
-            topk_proposals = torch.topk(topk_logits, topk, dim=1)[1]
-            refpoint_embed_undetach = torch.gather(
-                enc_outputs_coord_unselected, 1, topk_proposals.unsqueeze(-1).repeat(1, 1, 4)
-            )
-            refpoint_embed_ = refpoint_embed_undetach.detach()
-            init_box_proposal = torch.gather(
-                output_proposals, 1, topk_proposals.unsqueeze(-1).repeat(1, 1, 4)
-            ).sigmoid()
-            tgt_undetach = torch.gather(
-                output_memory, 1, topk_proposals.unsqueeze(-1).repeat(1, 1, transformer.d_model)
-            )
-            if transformer.embed_init_tgt:
-                tgt_ = transformer.tgt_embed.weight[:, None, :].repeat(1, bs, 1).transpose(0, 1)
-            else:
-                tgt_ = tgt_undetach.detach()
-
-            if refpoint_embed is not None:
-                refpoint_embed = torch.cat([refpoint_embed, refpoint_embed_], dim=1)
-                tgt = torch.cat([tgt, tgt_], dim=1)
-            else:
-                refpoint_embed, tgt = refpoint_embed_, tgt_
-        elif transformer.two_stage_type == "no":
-            tgt_ = transformer.tgt_embed.weight[:, None, :].repeat(1, bs, 1).transpose(0, 1)
-            refpoint_embed_ = transformer.refpoint_embed.weight[:, None, :].repeat(1, bs, 1).transpose(0, 1)
-            if refpoint_embed is not None:
-                refpoint_embed = torch.cat([refpoint_embed, refpoint_embed_], dim=1)
-                tgt = torch.cat([tgt, tgt_], dim=1)
-            else:
-                refpoint_embed, tgt = refpoint_embed_, tgt_
-            init_box_proposal = refpoint_embed_.sigmoid()
-
-        # Compute per-image gate probability for routing signals.
-        # FIX (v2): Use per-image [B] vector instead of batch-mean scalar so that
-        # the router can differentiate occluded images from clean ones within the
-        # same batch. With a batch-mean scalar every query in every image saw the
-        # same gate signal → no routing diversity across batch → balance loss ≈ 0.
-        per_image_gate_p = None
-        if gate_values_pyr is not None:
-            valid_levels = [g for g in gate_values_pyr if g is not None]
-            if valid_levels:
-                # g: [B, 1, H, W] → mean over H,W → [B]
-                per_level_means = [g.mean(dim=(1, 2, 3)) for g in valid_levels]   # list of [B]
-                per_image_gate_p = torch.stack(per_level_means, dim=0).mean(dim=0)  # [B]
-
-        # ─── Run MoE Decoder ───
-        result = self.moe_decoder(
-            tgt=tgt.transpose(0, 1),
-            memory=memory.transpose(0, 1),
-            memory_key_padding_mask=mask_flatten,
-            pos=lvl_pos_embed_flatten.transpose(0, 1),
-            refpoints_unsigmoid=refpoint_embed.transpose(0, 1),
-            level_start_index=level_start_index,
-            spatial_shapes=spatial_shapes,
-            valid_ratios=valid_ratios,
-            tgt_mask=attn_mask,
-            memory_text=text_dict["encoded_text"],
-            text_attention_mask=~text_dict["text_token_mask"],
-            gate_p=per_image_gate_p,
-        )
-        hs, references, all_routing_weights = result
-
-        # ─── Postprocess ───
-        if transformer.two_stage_type == "standard":
-            hs_enc = tgt_undetach.unsqueeze(0)
-            ref_enc = refpoint_embed_undetach.sigmoid().unsqueeze(0)
-        else:
-            hs_enc = ref_enc = None
-
-        return hs, references, hs_enc, ref_enc, init_box_proposal, all_routing_weights
 
     def forward(self, samples: NestedTensor, exemplars: List, labels, targets: List = None, compute_attention=False, cam_stopgrad=False,**kw):
         """The forward expects a NestedTensor, which consists of:
@@ -943,106 +722,53 @@ class GroundingDINO(nn.Module):
                 tokenized, text_dict, exemplar_tokens, labels)
 
         occlusion_mask = kw.get("occlusion_mask", None)
+        teacher_features = kw.get("teacher_features", None)
+        disable_reconstruction = kw.get("disable_reconstruction", False)
 
-        L = len(features)
-        backbone_feats_original = [feat.decompose()[0].clone(
-        ) for feat in features] if self.training else None
-
-        # Project raw occluded backbone features → hidden_dim space BEFORE FRM.
-        # backbone_feats_original is in backbone channel space (C_l ≠ hidden_dim for
-        # deeper levels), while prompt_tokens (encoded_text) are in hidden_dim space.
-        # Cosine similarity between them is meaningless unless projected.
-        # input_proj[l]: Conv2d(C_backbone_l → hidden_dim) + GroupNorm — already
-        # trained to map backbone features into the joint vision-language space.
-        #
-        # These are used by compute_prompt_alignment_loss (engine.py) to measure
-        # the text-relevance drop at occluded positions, weighted by gate probs.
-        if self.training and backbone_feats_original is not None:
-            backbone_feats_proj_occ = [
-                self.input_proj[l](backbone_feats_original[l])
-                for l in range(len(backbone_feats_original))
-            ]
-        else:
-            backbone_feats_proj_occ = None
-
-        recon_feats_pyr = [None]*L
-        occ_masks_pyr = [None]*L
         gate_values_pyr = None
-        raw_recon_pyr_frm = None       # raw FRM output ẑ_i (before blending)
-        selection_mask_pyr_frm = None  # binary selection mask per level
+        selected_indices = None
+        meanflow_losses = {}
 
-        # ── Mask-free gate + Efficient FRM (no oracle mask needed) ──
-        if self.use_mask_free_gate:
-            # Extract raw backbone features and positions
+        if self.use_meanflow_dit and not disable_reconstruction:
             raw_features = [feat.decompose()[0] for feat in features]
+            prompt_tokens = text_dict["encoded_text"]
+            prompt_mask = text_dict["text_token_mask"]
 
-            # Prompt tokens = text + exemplar embeddings
-            prompt_tokens = text_dict["encoded_text"]    # [B, L_text, hidden_dim]
-            prompt_mask = text_dict["text_token_mask"]   # [B, L_text] True=valid
-
-            # Run occlusion gate (mask-free)
-            gate_values_pyr, selected_indices = self.occlusion_gate(
-                features=raw_features,
-                positions=[p for p in poss],
-                prompt_tokens=prompt_tokens,
-                prompt_mask=prompt_mask,
-            )
-
-            # Run efficient FRM
-            # Returns (blended_features, raw_recon_pyr, selection_mask_pyr)
-            #   blended_features   : NestedTensor list — fed into transformer
-            #   raw_recon_pyr      : list of [B, M, C]  raw FRM output ẑ_i at
-            #                        the M selected positions (requires_grad=True)
-            #   selection_mask_pyr : list of [B, M]  flat indices of selected
-            #                        tokens (used to gather teacher features in
-            #                        engine.py for the direct reconstruction loss)
-            features, raw_recon_pyr_frm, selection_mask_pyr_frm = self.efficient_frm(  # type: ignore[assignment]
-                features=features,
-                positions=poss,
-                gate_values=gate_values_pyr,
-                selected_indices=selected_indices,
-                prompt_tokens=prompt_tokens,
-                prompt_mask=prompt_mask,
-            )
-
-            # Store for loss computation
-            if self.training:
-                for lvl in range(L):
-                    if hasattr(features[lvl], 'decompose'):
-                        recon_feats_pyr[lvl] = features[lvl].decompose()[0]
-                    else:
-                        recon_feats_pyr[lvl] = features[lvl]
-                    h, w = recon_feats_pyr[lvl].shape[-2:]
-                    occ_masks_pyr[lvl] = gate_values_pyr[lvl]  # [B, 1, h, w]
-
-        # ── Legacy oracle-mask FRM (backward compat) ──
-        elif self.use_frm and occlusion_mask is not None:
-            text_mem_raw = text_dict["encoded_text"]
-            text_keep = text_dict["text_token_mask"]
-            text_pad = ~text_keep
-
-            for lvl in range(L):
-                inpainted_nt, _ = self._reconstruct_single_level(
-                    lvl=lvl,
-                    feature_nt=features[lvl],
-                    pos=poss[lvl],
-                    occlusion_mask=occlusion_mask,
-                    text_mem_raw=text_mem_raw,
-                    text_pad=text_pad
+            gate_selected_indices = None
+            if self.use_mask_free_gate:
+                gate_values_pyr, gate_selected_indices = self.occlusion_gate(
+                    features=raw_features,
+                    positions=[p for p in poss],
+                    prompt_tokens=prompt_tokens,
+                    prompt_mask=prompt_mask,
                 )
-                features[lvl] = inpainted_nt
 
-            if self.training:
-                for lvl in range(L):
-                    recon_feats_pyr[lvl] = features[lvl].decompose()[0]
-                    h, w = recon_feats_pyr[lvl].shape[-2:]
-                    if occlusion_mask.dim() == 3:
-                        mask_temp = occlusion_mask.unsqueeze(1)
-                    else:
-                        mask_temp = occlusion_mask
-                    occ_masks_pyr[lvl] = F.interpolate(
-                        mask_temp.float(), size=(h, w), mode='nearest'
-                    )
+            # Keep training aligned with the MeanFlow formulation:
+            # when a synthetic oracle mask is available, reconstruct the true
+            # occluded set O^(l). The learned gate is still used for soft
+            # blending and supervision, but it should not define the transport
+            # target during training.
+            if occlusion_mask is not None:
+                oracle_gate_values, oracle_selected_indices = self._build_oracle_selected_indices(
+                    features,
+                    occlusion_mask,
+                )
+                selected_indices = oracle_selected_indices
+                if gate_values_pyr is None:
+                    gate_values_pyr = oracle_gate_values
+            else:
+                selected_indices = gate_selected_indices
+
+            if selected_indices is not None:
+                features, meanflow_losses = self.meanflow_dit(
+                    features=features,
+                    positions=poss,
+                    gate_values=gate_values_pyr,
+                    selected_indices=selected_indices,
+                    prompt_tokens=prompt_tokens,
+                    prompt_mask=prompt_mask,
+                    teacher_features=teacher_features,
+                )
 
         srcs, masks, poses = [], [], []
         num_backbone_lvls = len(features)
@@ -1092,22 +818,12 @@ class GroundingDINO(nn.Module):
             masks.append(mask_extra)
             poses.append(pos_extra)
 
-        
+
 
         input_query_bbox = input_query_label = attn_mask = dn_meta = None
-        all_routing_weights = None
-
-        if self.use_moe_decoder:
-            # Use MoE decoder: run encoder first, then MoE decoder separately
-            hs, reference, hs_enc, ref_enc, init_box_proposal, all_routing_weights = \
-                self._forward_with_moe_decoder(
-                    srcs, masks, input_query_bbox, poses,
-                    input_query_label, attn_mask, text_dict, gate_values_pyr
-                )
-        else:
-            hs, reference, hs_enc, ref_enc, init_box_proposal = self.transformer(
-                srcs, masks, input_query_bbox, poses, input_query_label, attn_mask, text_dict
-            )
+        hs, reference, hs_enc, ref_enc, init_box_proposal = self.transformer(
+            srcs, masks, input_query_bbox, poses, input_query_label, attn_mask, text_dict
+        )
 
        
 
@@ -1144,40 +860,15 @@ class GroundingDINO(nn.Module):
 
             )
 
-
-        # Store FRM / gate outputs for loss computation
-        if self.training and any(r is not None for r in recon_feats_pyr):
-            out['recon_feats_pyr'] = recon_feats_pyr
-            out['occ_masks_pyr'] = occ_masks_pyr
-            # Raw occluded backbone features (BEFORE FRM reconstruction).
-            # Used by compute_prompt_alignment_loss to measure the semantic
-            # gap between occluded and clean features, weighted by gate probs.
-            if backbone_feats_original is not None:
-                out['backbone_feats_original'] = backbone_feats_original
-            # input_proj-projected occluded features (hidden_dim space).
-            # These share the same embedding space as prompt_tokens (encoded_text),
-            # making cosine similarity between them semantically meaningful.
-            if backbone_feats_proj_occ is not None:
-                out['backbone_feats_proj_occ'] = backbone_feats_proj_occ
-            # Raw FRM output ẑ_i (selected positions) — used by the DIRECT
-            # reconstruction loss to give FRM a clean gradient not attenuated
-            # by the blending factor p_i (fixes gradient-dilution bug).
-            #   raw_recon_pyr      : list of [B, M, C]  (requires_grad=True)
-            #   selection_mask_pyr : list of [B, M]  flat indices of selected tokens
-            if raw_recon_pyr_frm is not None:
-                out['raw_recon_pyr'] = raw_recon_pyr_frm
-                out['selection_mask_pyr'] = selection_mask_pyr_frm  # now [B, M] indices
-
-        if self.use_mask_free_gate and gate_values_pyr is not None:
+        if gate_values_pyr is not None:
             out['gate_values'] = gate_values_pyr
-
-        # Store encoded text for prompt-alignment distillation loss
+        if selected_indices is not None:
+            out['selection_mask_pyr'] = selected_indices
         if self.training:
-            out['encoded_text'] = text_dict['encoded_text']
-            out['text_token_mask'] = text_dict['text_token_mask']
-
-        if all_routing_weights is not None and self.training:
-            out['all_routing_weights'] = all_routing_weights
+            if 'meanflow_loss' in meanflow_losses:
+                out['meanflow_loss'] = meanflow_losses['meanflow_loss']
+            if 'meanflow_aux_loss' in meanflow_losses:
+                out['meanflow_aux_loss'] = meanflow_losses['meanflow_aux_loss']
 
         # Used to calculate losses
         bs, len_td = text_dict['text_token_mask'].shape
@@ -1612,20 +1303,30 @@ def build_groundingdino(args):
         use_frm=getattr(args, 'use_frm', True),
         inpainting_decoder_layers=getattr(
             args, 'inpainting_decoder_layers', 2),
-        # Mask-free gate + efficient FRM
+        use_meanflow_dit=getattr(args, 'use_meanflow_dit', getattr(args, 'use_frm', True)),
+        # Mask-free gate + MeanFlow DiT
         use_mask_free_gate=getattr(args, 'use_mask_free_gate', False),
         gate_hidden_dim=getattr(args, 'gate_hidden_dim', 256),
         gate_selection_mode=getattr(args, 'gate_selection_mode', 'topm'),
         gate_threshold=getattr(args, 'gate_threshold', 0.5),
         gate_top_m=getattr(args, 'gate_top_m', 128),
-        frm_window_size=getattr(args, 'frm_window_size', 8),
-        frm_num_wsa_layers=getattr(args, 'frm_num_wsa_layers', 1),
-        frm_use_shifted_window=getattr(args, 'frm_use_shifted_window', False),
-        frm_num_points=getattr(args, 'frm_num_points', 4),
-        # MoE decoder
-        use_moe_decoder=getattr(args, 'use_moe_decoder', False),
-        moe_num_experts=getattr(args, 'moe_num_experts', 3),
-        moe_gate_hidden_dim=getattr(args, 'moe_gate_hidden_dim', 128),
+        meanflow_hidden_dim=getattr(args, 'meanflow_hidden_dim', transformer.d_model),
+        meanflow_num_heads=getattr(args, 'meanflow_num_heads', args.nheads),
+        meanflow_num_blocks=getattr(args, 'meanflow_num_blocks', 6),
+        meanflow_visible_num_points=getattr(args, 'meanflow_visible_num_points', 4),
+        meanflow_use_sparse_self_attn=getattr(args, 'meanflow_use_sparse_self_attn', False),
+        meanflow_sparse_knn_k=getattr(args, 'meanflow_sparse_knn_k', 16),
+        meanflow_num_global_latents=getattr(args, 'meanflow_num_global_latents', 0),
+        meanflow_mlp_ratio=getattr(args, 'meanflow_mlp_ratio', 4.0),
+        meanflow_dropout=getattr(args, 'meanflow_dropout', 0.0),
+        meanflow_interval_prob=getattr(args, 'meanflow_interval_prob', 0.25),
+        meanflow_hidden_flow_clip=getattr(args, 'meanflow_hidden_flow_clip', 3.0),
+        meanflow_feature_delta_clip=getattr(args, 'meanflow_feature_delta_clip', 2.0),
+        meanflow_max_visible_tokens=getattr(args, 'meanflow_max_visible_tokens', 0),
+        meanflow_max_masked_tokens=getattr(args, 'meanflow_max_masked_tokens', 0),
+        meanflow_cap_tokens=getattr(args, 'meanflow_cap_tokens', False),
+        meanflow_jvp_full_precision=getattr(args, 'meanflow_jvp_full_precision', False),
+        meanflow_jvp_dtype=getattr(args, 'meanflow_jvp_dtype', 'amp'),
     )
 
     matcher = build_matcher(args)

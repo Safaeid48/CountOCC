@@ -2,6 +2,7 @@
 """
 Train and eval functions used in main.py
 """
+import contextlib
 import numpy as np
 import math
 import random
@@ -31,46 +32,49 @@ from pathlib import Path
 import torchvision.transforms as T
 
 
+def _resolve_amp_dtype(args):
+    amp_dtype = getattr(args, 'amp_dtype', 'fp16')
+    if amp_dtype == 'bf16':
+        return torch.bfloat16
+    return torch.float16
 
 
+def _autocast_context(args, device_type='cuda'):
+    enabled = getattr(args, 'amp', False) and device_type == 'cuda'
+    if not enabled:
+        return contextlib.nullcontext()
+
+    amp_dtype = _resolve_amp_dtype(args)
+    if hasattr(torch, "amp") and hasattr(torch.amp, "autocast"):
+        return torch.amp.autocast(device_type=device_type, dtype=amp_dtype, enabled=True)
+    return torch.cuda.amp.autocast(enabled=True)
+
+
+def _grad_scaler(args):
+    enabled = getattr(args, 'amp', False) and _resolve_amp_dtype(args) == torch.float16
+    if hasattr(torch, "amp") and hasattr(torch.amp, "GradScaler"):
+        return torch.amp.GradScaler('cuda', enabled=enabled)
+    return torch.cuda.amp.GradScaler(enabled=enabled)
 
 
 def get_adaptive_weights(epoch, args):
     """
-    Dynamically adjust loss weights based on training phase.
-    
-    Phase 1 (epoch < frm_warmup_epochs):
-        Gate + FRM only. MoE decoder is active (forward pass) but its 
-        distillation losses (L_Y, L_bal) are zeroed so it just runs as
-        Expert-V passthrough.  Reconstruction, gate, identity, clean and 
-        prompt losses are active.
-    
-    Phase 2 (epoch >= moe_start_epoch):
-        Everything active: add L_Y, L_bal, VisEQ.
-    
-    Returns a dict of multipliers (0.0 or 1.0) for each loss family.
+    Schedule MeanFlow warmup and SelfEQ / VisEQ activation.
     """
-    frm_warmup   = getattr(args, 'frm_warmup_epochs', 5)
-    moe_start    = getattr(args, 'moe_start_epoch', 5)
+    meanflow_warmup = getattr(
+        args,
+        'meanflow_aux_warmup_epochs',
+        getattr(args, 'frm_warmup_epochs', 5),
+    )
     selfeq_start = getattr(args, 'selfeq_start_epoch', 5)
 
     weights = {
-        'recon':    1.0,   # L_rec (feature reconstruction)
-        'gate':     1.0,   # L_gate (gate supervision)
-        'identity': 1.0,   # L_id  (identity penalty on clean)
-        'clean':    1.0,   # L_clean (clean-output distillation)
-        'prompt':   1.0,   # L_prompt (prompt-alignment distillation)
-        'distill_Y': 0.0,  # L_Y   (decoder-output distillation)
-        'moe_bal':  0.0,   # L_bal (MoE balance)
-        'selfeq':   0.0,   # VisEQ / SelfEQ
+        'meanflow': 1.0,
+        'meanflow_aux': 1.0 if epoch < meanflow_warmup else 0.0,
+        'gate': 1.0,
+        'selfeq': 0.0,
     }
 
-    # ── Phase 2: enable MoE-related losses ──
-    if epoch >= moe_start:
-        weights['distill_Y'] = 1.0
-        weights['moe_bal']   = 1.0
-
-    # ── SelfEQ / VisEQ: enable after selfeq_start_epoch ──
     if epoch >= selfeq_start and getattr(args, "use_viseq", False):
         weights['selfeq'] = 1.0
     if epoch >= selfeq_start and getattr(args, "use_selfeq", False):
@@ -587,7 +591,14 @@ def compute_gate_supervision_loss(gate_values, occlusion_mask, use_focal=False, 
         
         # F.binary_cross_entropy is unsafe inside AMP autocast (requires float32).
         # Disable autocast locally so AMP doesn't downcast p/target to float16.
-        with torch.cuda.amp.autocast(enabled=False):
+        if p.is_cuda and hasattr(torch, "amp") and hasattr(torch.amp, "autocast"):
+            autocast_ctx = torch.amp.autocast(device_type='cuda', enabled=False)
+        elif p.is_cuda:
+            autocast_ctx = torch.cuda.amp.autocast(enabled=False)
+        else:
+            autocast_ctx = contextlib.nullcontext()
+
+        with autocast_ctx:
             p_float = p.float()
             target = mask_dw.clamp(0, 1).float()
             
@@ -964,7 +975,8 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
                     data_loader: Iterable, optimizer: torch.optim.Optimizer,
                     device: torch.device, epoch: int, max_norm: float = 0,
                     wo_class_error=False, lr_scheduler=None, args=None, teacher_model=None, lambda_ts=0.1, logger=None):
-    scaler = torch.cuda.amp.GradScaler(enabled=args.amp)
+    scaler = _grad_scaler(args)
+    use_meanflow = getattr(args, 'use_meanflow_dit', getattr(args, 'use_frm', False))
 
     model.train()
     criterion.train()
@@ -972,8 +984,8 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
     metric_logger.add_meter('lr', utils.SmoothedValue(
         window_size=1, fmt='{value:.6f}'))
 
-    if getattr(args, 'use_frm', False):
-        metric_logger.add_meter('loss_recon', utils.SmoothedValue(
+    if use_meanflow:
+        metric_logger.add_meter('loss_meanflow', utils.SmoothedValue(
             window_size=1, fmt='{value:.4f}'))
 
     if getattr(args, 'use_selfeq', False):
@@ -1072,7 +1084,7 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
 
         # occlusion
         occlusion_masks = None
-        if getattr(args, 'use_frm', False) and 'occlusion_mask' in targets[0]:
+        if use_meanflow and 'occlusion_mask' in targets[0]:
            
             occlusion_masks_list = [t['occlusion_mask'] for t in targets]
             occlusion_masks_nt = nested_tensor_from_tensor_list(
@@ -1091,9 +1103,17 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
 
         targets = [{k: v.to(device) for k, v in t.items()
                     if torch.is_tensor(v)} for t in targets]
-        with torch.cuda.amp.autocast(enabled=args.amp):
-            outputs, attn_occ = model(student_samples, exemplars, labels_uncropped, compute_attention=True,
-                                      captions=captions, occlusion_mask=occlusion_masks, cam_stopgrad=False)
+        teacher_feats_pyr = None
+        if use_meanflow and teacher_model is not None:
+            with torch.no_grad():
+                teacher_feats_nt, _ = teacher_model.backbone(teacher_samples)
+                teacher_feats_pyr = [nt.decompose()[0] for nt in teacher_feats_nt]
+        need_attention = use_selfeq or use_viseq
+
+        with _autocast_context(args, device.type):
+            outputs, attn_occ = model(student_samples, exemplars, labels_uncropped, compute_attention=need_attention,
+                                      captions=captions, occlusion_mask=occlusion_masks,
+                                      teacher_features=teacher_feats_pyr, cam_stopgrad=False)
 
             if use_selfeq and paraphrases is not None:
                 outputs_para, attn_para = model(student_samples, exemplars, labels_uncropped, compute_attention=True,
@@ -1110,7 +1130,8 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
 
                     outputs_vis, attn_vis = teacher_model(
                         teacher_samples, exemplars, labels_uncropped,
-                        compute_attention=True, captions=captions, occlusion_mask=None, cam_stopgrad=False
+                        compute_attention=True, captions=captions, occlusion_mask=None,
+                        disable_reconstruction=True, cam_stopgrad=False
                     )
                     attn_vis = attn_vis.detach()
 
@@ -1132,11 +1153,6 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
             
             
 
-            with torch.no_grad():
-                teacher_feats_nt, _ = teacher_model.backbone(teacher_samples)
-                teacher_feats_pyr = [nt.decompose()[0]
-                                     for nt in teacher_feats_nt]
-
             loss_dict = criterion(outputs, targets, cap_list, captions)
 
             weight_dict = criterion.weight_dict
@@ -1145,233 +1161,50 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
 
             
             """
-            Loss Calculation for feature reconstruction
+            Loss Calculation for MeanFlow reconstruction
 
             """
 
             adaptive_weights = get_adaptive_weights(epoch, args)
-            
-            if getattr(args, 'use_frm', False):
-                if 'recon_feats_pyr' in outputs and 'occ_masks_pyr' in outputs:
-                    student_feats = outputs['recon_feats_pyr']
-                    occ_masks = outputs['occ_masks_pyr']
+            meanflow_warmup_epochs = getattr(
+                args,
+                'meanflow_aux_warmup_epochs',
+                getattr(args, 'frm_warmup_epochs', 5),
+            )
+            use_mask_free = getattr(args, 'use_mask_free_gate', False) or use_meanflow
 
-                    # ── Blended reconstruction loss (z̃_i vs z_T) ──────────
-                    # Two complementary terms (L_cos + L_charb).  L_l2 is removed
-                    # because ‖norm(s)−norm(t)‖² ≡ 2(1−cos) — it is algebraically
-                    # identical to L_cos and provides no independent gradient.
-                    #
-                    # If selection_mask_pyr is available we focus the loss ONLY on
-                    # the M selected (occluded) token positions, preventing the easy
-                    # non-occluded majority from diluting the gradient and causing
-                    # the characteristic early-plateau behaviour.
-                    sel_indices = outputs.get('selection_mask_pyr', None)
-                    loss_cos, loss_charb = compute_multilevel_reconstruction_loss(
-                        student_features=student_feats,
-                        teacher_features=teacher_feats_pyr,
-                        occlusion_masks=occ_masks,
-                        lambda_per_level=[1.0, 0.75, 0.5, 0.25],
-                        selection_indices=sel_indices,
-                    )
+            if use_meanflow and 'meanflow_loss' in outputs:
+                loss_dict['loss_meanflow'] = outputs['meanflow_loss']
+                weight_dict['loss_meanflow'] = getattr(
+                    args, 'lambda_meanflow', 1.0
+                ) * adaptive_weights['meanflow']
 
-                    if args.use_recon_cos:
-                        loss_dict['loss_recon_cos'] = loss_cos
-                        weight_dict['loss_recon_cos'] = args.lamda_recon_cos * \
-                            adaptive_weights['recon']
+            if use_meanflow and 'meanflow_aux_loss' in outputs and adaptive_weights['meanflow_aux'] > 0:
+                loss_dict['loss_meanflow_aux'] = outputs['meanflow_aux_loss']
+                weight_dict['loss_meanflow_aux'] = getattr(
+                    args, 'lambda_meanflow_aux', 0.1
+                ) * adaptive_weights['meanflow_aux']
 
-                    if args.use_recon_charb:
-                        loss_dict['loss_recon_charb'] = loss_charb
-                        weight_dict['loss_recon_charb'] = args.lamda_recon_charb * \
-                            adaptive_weights['recon']
-
-                    # ── Direct reconstruction loss (ẑ_i vs z_T) ───────────
-                    # Supervises the raw FRM output BEFORE blending.
-                    # Gradient = p_i · residual  (not p_i² as in blended loss).
-                    # This gives 5–10× stronger signal in early training, fixing
-                    # the chicken-and-egg deadlock between gate and FRM learning.
-                    if ('raw_recon_pyr' in outputs and
-                            'selection_mask_pyr' in outputs and
-                            'gate_values' in outputs):
-                        # selection_mask_pyr now holds flat indices [B, M]
-                        # (not [B,1,H,W] binary maps); raw_recon_pyr holds
-                        # [B, M, C] selected-position FRM outputs (requires_grad=True).
-                        loss_recon_direct = compute_direct_recon_loss(
-                            raw_recon_pyr=outputs['raw_recon_pyr'],
-                            teacher_features=teacher_feats_pyr,
-                            selection_indices=outputs['selection_mask_pyr'],
-                            gate_values=outputs['gate_values'],
-                            lambda_per_level=[1.0, 0.75, 0.5, 0.25],
-                        )
-                        loss_dict['loss_recon_direct'] = loss_recon_direct
-                        # Weight same as Charbonnier but slightly higher to
-                        # prioritize direct FRM supervision.
-                        weight_dict['loss_recon_direct'] = getattr(
-                            args, 'lambda_recon_direct',
-                            args.lamda_recon_charb * 1.5
-                        ) * adaptive_weights['recon']
-                    
-                    
-
-            # ── New distillation / MoE losses ──────────────────────────────
-            #
-            # Phased training schedule:
-            #   Phase 1 (epoch < frm_warmup_epochs):
-            #     Only Gate + FRM losses are active (L_gate, L_id, L_rec,
-            #     L_prompt).  MoE-related losses (L_Y, L_bal) are OFF
-            #     because the MoE decoder itself is disabled in main.py.
-            #
-            #   Phase 2 (epoch >= moe_start_epoch):
-            #     All losses active including L_Y and L_bal.
-            #
-            frm_warmup_epochs = getattr(args, 'frm_warmup_epochs', 5)
-            moe_start_epoch   = getattr(args, 'moe_start_epoch', 5)
-            moe_losses_active = (epoch >= moe_start_epoch)
-
-            use_mask_free      = getattr(args, 'use_mask_free_gate', False)
-            use_efficient_frm  = getattr(args, 'use_efficient_frm', False)
-            use_moe_decoder    = getattr(args, 'use_moe_decoder', False)
-
-            # ── Phase 1 + 2 losses (Gate / FRM) ──────────────────────────
-
-            # Gate supervision loss (L_gate) – only when synthetic occlusion masks are available
-            # FIX (v3): Use focal loss during warmup to handle severe class imbalance
-            # (occluded tokens are ~5-10% of image → standard BCE causes gate collapse)
             if use_mask_free and 'gate_values' in outputs and occlusion_masks is not None:
                 gate_vals = outputs['gate_values']
-                use_focal = epoch < frm_warmup_epochs  # Use focal during warmup
-                focal_gamma = 2.5 if epoch < frm_warmup_epochs else 2.0
+                use_focal = epoch < meanflow_warmup_epochs
+                focal_gamma = 2.5 if epoch < meanflow_warmup_epochs else 2.0
                 loss_gate = compute_gate_supervision_loss(
-                    gate_vals, occlusion_masks, 
-                    use_focal=use_focal, 
-                    focal_gamma=focal_gamma
+                    gate_vals,
+                    occlusion_masks,
+                    use_focal=use_focal,
+                    focal_gamma=focal_gamma,
                 )
                 loss_dict['loss_gate'] = loss_gate
-                # Higher weight during warmup for stronger signal
                 gate_weight = getattr(args, 'lambda_gate', 1.0)
-                if epoch < frm_warmup_epochs:
-                    gate_weight *= 2.0  # Double during warmup
-                weight_dict['loss_gate'] = gate_weight
+                if epoch < meanflow_warmup_epochs:
+                    gate_weight *= 2.0
+                weight_dict['loss_gate'] = gate_weight * adaptive_weights['gate']
 
-            # Identity penalty (L_id) – encourages gate→0 on clean images
-            # FIX (v3): Reduce identity weight to prevent gate collapse
             if use_mask_free and 'gate_values' in outputs and occlusion_masks is None:
                 loss_id = compute_identity_penalty(outputs['gate_values'])
                 loss_dict['loss_identity'] = loss_id
-                # Lower weight to prevent over-penalizing gate activation
                 weight_dict['loss_identity'] = getattr(args, 'lambda_identity', 0.05)
-
-            # Prompt-alignment distillation (L_prompt) – active in both phases.
-            #
-            # FIX (v3): Use RAW FRM output (before blending) instead of blended features.
-            #
-            # Root cause of near-zero values in v2:
-            #   recon_feats_pyr = (1-p) * occluded + p * raw_frm_output
-            #   When p ≈ 0.03 (gate collapse), 97% of the feature is the original occluded
-            #   Since backbone is frozen, occluded ≈ clean for 90%+ of tokens
-            #   Therefore recon_feats_pyr ≈ teacher → loss ≈ 0
-            #
-            # Solution:
-            #   Use raw_recon_pyr (100% FRM output, no blending dilution)
-            #   Only compute loss at M selected positions (where gate activated)
-            #   This gives TRUE measure of FRM reconstruction quality
-            if use_efficient_frm and 'backbone_feats_proj_occ' in outputs:
-                # Compute teacher projected features (input_proj: C_l → 256)
-                teacher_feats_proj_pyr = []
-                with torch.no_grad():
-                    for l_idx, t_feat in enumerate(teacher_feats_pyr):
-                        t_feat_f = t_feat.float()
-                        t_proj = teacher_model.input_proj[l_idx](t_feat_f)  # [B, D, H, W]
-                        teacher_feats_proj_pyr.append(t_proj)
-                
-                # FIX (v3): Prefer RAW FRM output over blended features
-                raw_recon_pyr = outputs.get('raw_recon_pyr', None)
-                selection_mask_pyr = outputs.get('selection_mask_pyr', None)
-                
-                if raw_recon_pyr is not None and selection_mask_pyr is not None:
-                    # Use RAW FRM output (before blending) - no dilution
-                    loss_prompt, improvement_signal = compute_raw_frm_prompt_alignment_loss(
-                        raw_recon_pyr=raw_recon_pyr,
-                        selection_mask_pyr=selection_mask_pyr,
-                        teacher_feats_pyr=teacher_feats_pyr,
-                        prompt_tokens=outputs.get('encoded_text', torch.zeros(1, device=device)),
-                        prompt_mask=outputs.get('text_token_mask', None),
-                        input_proj_modules=model.input_proj if hasattr(model, 'input_proj') else None,
-                    )
-                    
-                    # Store improvement signal for potential gate reward
-                    outputs['frm_improvement_signal'] = improvement_signal
-                    
-                    loss_dict['loss_prompt_align'] = loss_prompt
-                    weight_dict['loss_prompt_align'] = getattr(args, 'lambda_prompt', 5.0)
-                    
-                elif 'recon_feats_pyr' in outputs:
-                    # Fallback to blended features if raw not available
-                    recon_pyr = outputs.get('recon_feats_pyr', None)
-                    if recon_pyr is not None and any(r is not None for r in recon_pyr):
-                        student_feats_for_align = []
-                        for l_idx, r_feat in enumerate(recon_pyr):
-                            if r_feat is not None and l_idx < len(model.input_proj):
-                                r_proj = model.input_proj[l_idx](r_feat.float())  # [B, D, H, W]
-                                student_feats_for_align.append(r_proj)
-                            else:
-                                occ_pyr = outputs['backbone_feats_proj_occ']
-                                student_feats_for_align.append(
-                                    occ_pyr[l_idx] if l_idx < len(occ_pyr) else None
-                                )
-                    else:
-                        student_feats_for_align = outputs['backbone_feats_proj_occ']
-
-                    loss_prompt = compute_prompt_alignment_loss(
-                        student_features=student_feats_for_align,
-                        teacher_features=teacher_feats_proj_pyr,
-                        prompt_tokens=outputs.get('encoded_text', torch.zeros(1, device=device)),
-                        prompt_mask=outputs.get('text_token_mask', None),
-                        gate_values=outputs.get('gate_values', None),
-                    )
-                    loss_dict['loss_prompt_align'] = loss_prompt
-                    weight_dict['loss_prompt_align'] = getattr(args, 'lambda_prompt', 5.0)
-                else:
-                    # Fallback if FRM output unavailable
-                    student_feats_for_align = outputs['backbone_feats_proj_occ']
-
-                    loss_prompt = compute_prompt_alignment_loss(
-                        student_features=student_feats_for_align,   # post-FRM [B, D, H, W]
-                        teacher_features=teacher_feats_proj_pyr,    # clean     [B, D, H, W]
-                        prompt_tokens=outputs.get('encoded_text', torch.zeros(1, device=device)),
-                        prompt_mask=outputs.get('text_token_mask', None),
-                        gate_values=outputs.get('gate_values', None),
-                    )
-                    loss_dict['loss_prompt_align'] = loss_prompt
-                    weight_dict['loss_prompt_align'] = getattr(args, 'lambda_prompt', 5.0)
-
-            # ── Phase 2 only losses (MoE decoder) ────────────────────────
-
-            # Decoder-output distillation (L_Y) – student vs teacher logits
-            # Only meaningful once MoE decoder is active
-            if moe_losses_active and teacher_model is not None and 'pred_logits' in outputs:
-                with torch.no_grad():
-                    teacher_out_clean, _ = teacher_model(
-                        teacher_samples, exemplars, labels_uncropped,
-                        compute_attention=False, captions=captions,
-                        occlusion_mask=None, cam_stopgrad=True,
-                    )
-                teacher_logits = teacher_out_clean['pred_logits']
-                student_logits = outputs['pred_logits']
-                loss_Y = compute_decoder_output_distillation(
-                    student_logits, teacher_logits,
-                    temperature=getattr(args, 'distill_temperature', 2.0),
-                )
-                loss_dict['loss_distill_Y'] = loss_Y
-                weight_dict['loss_distill_Y'] = getattr(args, 'lambda_distill_Y', 3.0)
-
-            # MoE balance loss (L_bal) – only when MoE decoder is running
-            if moe_losses_active and use_moe_decoder and 'all_routing_weights' in outputs:
-                loss_bal = compute_moe_balance_loss(
-                    outputs['all_routing_weights'],
-                    num_experts=getattr(args, 'moe_num_experts', 3),
-                )
-                loss_dict['loss_moe_bal'] = loss_bal
-                weight_dict['loss_moe_bal'] = getattr(args, 'lambda_moe_bal', 0.05)
 
             if use_selfeq and paraphrases is not None:
                 
@@ -1481,25 +1314,6 @@ def train_one_epoch(model: torch.nn.Module, criterion: torch.nn.Module,
         if 'class_error' in loss_dict_reduced:
             metric_logger.update(class_error=loss_dict_reduced['class_error'])
         metric_logger.update(lr=optimizer.param_groups[0]["lr"])
-
-        # ── MoE expert routing diagnostics ────────────────────────────
-        # Log per-expert mean routing weight every 50 iterations so that
-        # expert collapse (one expert dominates) is caught early.
-        if (getattr(args, 'use_moe_decoder', False)
-                and 'all_routing_weights' in outputs
-                and _cnt % 50 == 0):
-            with torch.no_grad():
-                all_rw = outputs['all_routing_weights']  # list of [N, B, K]
-                # Average over layers, queries, and batch
-                rw_stack = torch.stack([rw.mean(dim=(0, 1)) for rw in all_rw])  # [L, K]
-                rw_mean = rw_stack.mean(dim=0)  # [K]
-                K = rw_mean.shape[0]
-                expert_names = ['V', 'O', 'S'][:K]
-                routing_info = {
-                    f'expert_{expert_names[k] if k < len(expert_names) else k}_frac': rw_mean[k].item()
-                    for k in range(K)
-                }
-                metric_logger.update(**routing_info)
 
         _cnt += 1
         if args.debug:
@@ -1701,7 +1515,7 @@ def evaluate(model, model_without_ddp, criterion, postprocessors, data_loader, b
         input_captions = [cat_list[target['labels'][0]] +
                           " ." for target in targets]
         print("input_captions: " + str(input_captions))
-        with torch.cuda.amp.autocast(enabled=args.amp):
+        with _autocast_context(args, device.type):
 
             outputs, _ = eval_model(samples, exemplars, [torch.tensor([0]).to(
                 device) for t in targets], captions=input_captions, occlusion_mask=occlusion_masks)

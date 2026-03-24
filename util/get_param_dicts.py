@@ -19,11 +19,14 @@ def get_param_dict(args, model_without_ddp: nn.Module):
         param_dict_type = 'default'
     assert param_dict_type in ['default', 'ddetr_in_mmdet', 'large_wd']
 
-    # FIX (v3): Get FRM/Gate LR multiplier (default 5x higher)
-    frm_gate_lr_mult = getattr(args, 'frm_gate_lr_mult', 5.0)
+    # Higher LR for the newly introduced transport and gate modules.
+    frm_gate_lr_mult = getattr(
+        args,
+        'meanflow_gate_lr_mult',
+        getattr(args, 'frm_gate_lr_mult', 5.0),
+    )
     
-    # FRM and gate parameter names (higher LR for faster learning)
-    frm_gate_keywords = ['frm', 'occlusion_gate', 'gate_mlp', 'feat_proj', 'pos_proj']
+    frm_gate_keywords = ['meanflow_dit', 'occlusion_gate', 'gate_mlp', 'feat_proj', 'pos_proj']
     
     # by default
     # import pdb;pdb.set_trace()

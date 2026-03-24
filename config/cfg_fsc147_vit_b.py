@@ -141,18 +141,16 @@ min_patch_size = 64            # Minimum patch dimension
 # masking_strategy = 'object_aware'  # Single patch, object-aware placement
 # masking_strategy = 'random_patch'  # Single random patch
 
-lamda_recon_l2 = 0.3          # kept for compat (not used — l2 ≡ 2*cos)
-lamda_recon_cos = 0.2         # reduced: blended cosine is secondary to direct
-lamda_recon_charb = 0.2       # reduced: blended charb is secondary to direct
-lambda_recon_direct = 0.5     # direct raw Charbonnier on FRM output (primary signal)
+# ── MeanFlow reconstruction objective ───────────────────────────
+use_meanflow_dit = True
+# Legacy compatibility knob; MeanFlowDiT replaces the old oracle-mask FRM
+# decoder, but the builder still accepts this depth argument.
+# inpainting_decoder_layers = 2
+lambda_meanflow = 1.0
+lambda_meanflow_aux = 0.1
+meanflow_aux_warmup_epochs = 5
 
-lambda_tv= 0.0
-
-use_recon_l2 = False          # removed: algebraically identical to 2*cos
-use_recon_cos = True
-use_recon_charb = True
-
-# ── FRM teacher-student / EMA ───────────────────────────────────
+# ── Teacher-student / EMA ───────────────────────────────────────
 lambda_ts = 0.1
 ema_momentum = 0.996
 
@@ -172,7 +170,9 @@ use_viseq = False
 # ── Mask-free occlusion gate ────────────────────────────────────
 # use_mask_free_gate = False   (passed via shell --use_mask_free_gate)
 gate_hidden_dim = 256
-gate_pos_dim = 4
+# Backbone positional encodings are already 256-d at every level; keep this
+# aligned with the actual gate input geometry.
+gate_pos_dim = 256
 gate_threshold = 0.5
 gate_selection_mode = 'topm'   # 'threshold' or 'topm'
 # gate_top_m: absolute upper-bound on tokens selected per level.
@@ -185,41 +185,47 @@ gate_selection_mode = 'topm'   # 'threshold' or 'topm'
 gate_top_m = 64
 occlusion_fill_mode = 'mixed'  # 'zeros' | 'noise' | 'shuffle' | 'mixed'
 
-# ── Efficient FRM ───────────────────────────────────────────────
-frm_window_size = 8
-frm_enc_n_points = 4
-frm_layers = 2
-
-# ── MoE decoder ─────────────────────────────────────────────────
-moe_num_experts = 3
-moe_gate_hidden_dim = 256
+# ── MeanFlow DiT ────────────────────────────────────────────────
+meanflow_hidden_dim = 256
+meanflow_num_heads = 8
+meanflow_num_blocks = 6
+meanflow_visible_num_points = 4
+# Enable kNN sparse masked self-attention at runtime with:
+#   --meanflow_use_sparse_self_attn
+meanflow_sparse_knn_k = 16
+# Small global latent bottleneck for non-local masked-token communication.
+# Keep this in the 16-32 range for a good memory/quality tradeoff.
+meanflow_num_global_latents = 16
+meanflow_mlp_ratio = 4.0
+meanflow_dropout = 0.0
+meanflow_interval_prob = 0.25
+# Stabilizers for MeanFlow write-back into detector features.
+# Clip the hidden transport field and the projected reconstruction delta
+# relative to the source feature RMS to prevent occasional runaway updates
+# from poisoning the detector memory.
+meanflow_hidden_flow_clip = 3.0
+meanflow_feature_delta_clip = 2.0
+# Optional caps for the conditional transport attention.
+# These values are only used when `--meanflow_cap_tokens` is passed.
+meanflow_max_visible_tokens = 512
+meanflow_max_masked_tokens = 256
+# JVP precision and sparse-self-attention enablement are CLI-controlled to
+# avoid config/arg merge conflicts:
+#   --meanflow_jvp_dtype bf16|fp16|fp32|amp
+#   --meanflow_jvp_full_precision
+#   --meanflow_use_sparse_self_attn
+#   --meanflow_cap_tokens
 
 # ── Distillation / regularisation weights ───────────────────────
 lambda_gate = 0.8  # CRITICAL FIX: Further reduced from 1.5 to prevent gate loss domination
 lambda_identity = 0.05  # FIX (v3): Reduced from 0.1 to prevent gate collapse
-# CRITICAL FIX: lambda_prompt reduced from 3.0 → 1.0 to prevent loss domination
-lambda_prompt = 1.0
-# CRITICAL FIX: lambda_distill_Y reduced from 3.0 → 1.5 to prevent loss explosion
-lambda_distill_Y = 1.5
-# FIX (v2): temperature lowered 4.0 → 2.0 — at T=4 sigmoid(x/T) collapses
-# near-uniform → KL ≈ 0; T=2 retains 2× more discriminative signal.
-distill_temperature = 2.0
-lambda_clean = 0.5
-# CRITICAL FIX: lambda_moe_bal increased from 0.05 → 0.2 to enforce expert diversity
-# With K=3 experts, 0.2 gives sufficient penalty for expert collapse
-lambda_moe_bal = 0.2
 
-# ── FRM/Gate learning rate multiplier ───────────────────────────
-# FIX (v3): Higher LR for FRM and gate to prevent slow learning
-frm_gate_lr_mult = 5.0  # 5x higher LR for FRM and gate components
+# ── MeanFlow/Gate learning rate multiplier ──────────────────────
+meanflow_gate_lr_mult = 2.0
+frm_gate_lr_mult = 5.0  # legacy fallback for older scripts
 
-# ── Phased training schedule ───────────────────────────────────
-# Phase 1 [0, frm_warmup_epochs): Gate+FRM learn, MoE OFF
-# Phase 2 [frm_warmup_epochs, moe_start_epoch): Gate+FRM+MoE all active, backbone frozen
-# Phase 3 [moe_start_epoch, ...): Full training with all components active
-# frm_warmup_epochs = 8  # CRITICAL FIX: INCREASED from 5 to allow more stable gate/FRM learning
-# moe_start_epoch = 10  # CRITICAL FIX: INCREASED from 5 to ensure gate convergence before MoE activation
-# freeze_backbone_during_frm_warmup = True
+# ── MeanFlow warmup schedule ────────────────────────────────────
+freeze_backbone_during_meanflow_warmup = True
 
 label_list = ['alcohol bottle', 'baguette roll', 'ball', 'banana', 'bead', 'bee', 'birthday candle', 'biscuit', 'boat', 'bottle', 'bowl', 'box', 'bread roll', 'brick', 'buffalo', 'bun', 'calamari ring', 'can', 'candle', 'cap', 'car', 'cartridge', 'cassette', 'cement bag', 'cereal', 'chewing gum piece', 'chopstick', 'clam', 'coffee bean', 'coin', 'cotton ball', 'cow', 'crane', 'crayon', 'croissant', 'crow', 'cup', 'cupcake', 'cupcake holder', 'fish', 'gemstone', 'go game piece', 'goat', 'goldfish snack', 'goose', 'ice cream', 'ice cream cone', 'instant noodle', 'jade stone', 'jeans', 'kidney bean', 'kitchen towel', 'lighter', 'lipstick', 'm&m piece', 'macaron', 'match', 'meat skewer', 'mini blind', 'mosaic tile', 'naan bread', 'nail', 'nut', 'onion ring', 'orange', 'pearl', 'pen', 'pencil', 'penguin', 'pepper', 'person', 'pigeon', 'plate', 'polka dot tile', 'potato', 'rice bag', 'roof tile', 'screw', 'shoe', 'spoon', 'spring roll', 'stair', 'stapler pin', 'straw', 'supermarket shelf', 'swan', 'tomato', 'watermelon', 'window', 'zebra']
 val_label_list = ['ant', 'bird', 'book', 'bottle cap', 'bullet', 'camel', 'chair', 'chicken wing', 'donut', 'donut holder', 'flamingo', 'flower', 'flower pot', 'grape', 'horse', 'kiwi', 'milk carton', 'oyster', 'oyster shell', 'package of fresh cut fruit', 'peach', 'pill', 'polka dot', 'prawn cracker', 'sausage', 'seagull', 'shallot', 'shirt', 'skateboard', 'toilet paper roll']
