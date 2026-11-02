@@ -6,8 +6,8 @@
 
 Download the following datasets: 
 
-- **FSC-147-OCC** (occlusion-augmented FSC-147 dataset)
-- **CARPK-OCC** (occlusion-augmented CARPK dataset)
+- **FSC-147-OCC** (occlusion-augmented FSC-147 dataset): https://huggingface.co/datasets/safaeid48/FSC-147-OCC  
+- **CARPK-OCC** (occlusion-augmented CARPK dataset): https://huggingface.co/datasets/safaeid48/CARPK-OCC
 - **CAPTURE-Real**
 
 ```
